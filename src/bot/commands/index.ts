@@ -9,6 +9,7 @@ import { handleHelp, handleStatus } from "./settings";
 import { handleDraw } from "./media";
 import { handleMute, handleMuteStatus } from "./mute";
 import { handleContestCommand } from "./contest";
+import { handleGameCommand } from "./game";
 import {
   handlePlay, handleSkip, handleStop, handlePause,
   handleQueueCmd, handleNowPlaying, handleVolume,
@@ -57,6 +58,9 @@ export async function handleInteraction(interaction: ChatInputCommandInteraction
       break;
     case "공모전":
       await handleContestCommand(interaction);
+      break;
+    case "게임":
+      await handleGameCommand(interaction);
       break;
     case "mute":
       await handleMute(interaction);
