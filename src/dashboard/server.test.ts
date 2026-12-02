@@ -36,7 +36,6 @@ describe("createServer", () => {
 
       const paths = [
         "/api/chat/characters",
-        "/api/auth/session",
         "/api/account/guilds",
         "/api/teams/overview",
         "/api/calendar/oauth/callback",
@@ -216,6 +215,53 @@ describe("createServer", () => {
         headers: { cookie: cookie.split(";")[0] },
       });
       expect(events.status).toBe(200);
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+    }
+  });
+
+  it("exposes Discord session lookup publicly but requires a login", async () => {
+    const app = createServer();
+    const server: Server = await new Promise((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    try {
+      const addr = server.address();
+      if (!addr || typeof addr === "string") throw new Error("No test server address");
+      const base = `http://127.0.0.1:${addr.port}`;
+
+      const session = await fetch(`${base}/api/auth/session`);
+
+      expect(session.status).toBe(401);
+      await expect(session.json()).resolves.toEqual({ error: "login_required" });
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+    }
+  });
+
+  it("keeps admin auth working when a game session cookie is also present", async () => {
+    const app = createServer();
+    const server: Server = await new Promise((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    try {
+      const addr = server.address();
+      if (!addr || typeof addr === "string") throw new Error("No test server address");
+      const base = `http://127.0.0.1:${addr.port}`;
+
+      const login = await fetch(`${base}/api/admin/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password: "test-secret-123" }),
+      });
+      expect(login.status).toBe(200);
+      const sid = (login.headers.get("set-cookie") || "").split(";")[0];
+      expect(sid).toMatch(/^sid=/);
+
+      const status = await fetch(`${base}/api/admin/status`, {
+        headers: { cookie: `toro_user_sid=abc; ${sid}` },
+      });
+      expect(status.status).toBe(200);
     } finally {
       await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
     }
