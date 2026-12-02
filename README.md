@@ -44,6 +44,14 @@
 - 같은 공모전은 채널별 한 번만 게시하고, 마감된 공모전의 기존 메시지는 자동 삭제
 - 기본 1일 1회·최대 5건이며 `.env`에서 Non-IT 저장소도 추가 가능
 
+### 웹 카드 게임
+
+- `/게임 종류:한계선` — 현재 채널·스레드에 한계선 방을 열고 `[참가하기]` 링크가 달린 안내 메시지를 올림
+- 링크(`/game/limit/:code`)를 열면 Discord 로그인 후 방을 만든 서버의 멤버만 입장, 2~5명이 앉으면 방장이 시작
+- 한 채널에는 진행 중인 방이 하나뿐이며, 이미 있으면 그 방 링크를 나만 보기로 알려 줌
+- 안내 메시지는 대기 중·진행 중·종료·닫힘·중단됨으로 바뀌고, 끝까지 간 판은 채널에 순위를 올림
+- 방과 진행 중인 판은 메모리에만 있어 봇이 다시 뜨면 사라짐
+
 ### 이미지
 
 - `/draw` 또는 자연어 이미지 요청
@@ -55,6 +63,7 @@
 - `/status` — 봇 상태 확인
 - `/admin` — 집계 상태, 비식별 요청 로그, 모델 설정, 음악 관리
 - `/healthz` — 공개 healthcheck
+- `/game/limit/:code` — 한계선 공개 웹 테이블 (Discord 로그인 + 서버 멤버 확인)
 
 ## 제거된 기능
 
@@ -73,6 +82,7 @@
 
 - 대화: `/help`, `/summary`, `/status`, `/mute`, `/mutestatus`
 - 이미지: `/draw`
+- 게임: `/게임 종류:한계선` — 채널에 웹 카드 게임 방 열기
 - 음악: `/play`, `/skip`, `/stop`, `/pause`, `/queue`, `/nowplaying`, `/volume`, `/autoplay`, `/remove`
 
 AI 질문의 기본 진입점은 슬래시 명령이 아니라 `@TORO` 멘션이다.
@@ -117,6 +127,9 @@ cp .env.example .env
 - `CONTEST_MAX_NOTIFICATIONS`, `CONTEST_POLL_INTERVAL_MS` — 채널별 일일 게시 상한과 조회 주기
 - `CONTEST_GITHUB_TOKEN` — 선택 사항인 GitHub API 토큰
 - `DASHBOARD_PORT` — 웹 서버 포트, 기본 `3000`
+- `TORO_PUBLIC_URL` — 공개 HTTPS 주소. 게임 안내 메시지의 `[참가하기]` 링크와 Discord 로그인 콜백 주소에 사용
+- `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` — 웹 게임 Discord 로그인(OAuth2) 앱 ID와 비밀값
+- `DISCORD_REDIRECT_URI` — 선택 사항인 OAuth2 콜백 주소, 기본 `<TORO_PUBLIC_URL>/api/auth/discord/callback`
 - `DASHBOARD_SECRET` — 관리자 대시보드 비밀번호
 - `DATABASE_URL` — Prisma DB URL
 - `AI_PROVIDER` — `codex`, `google`, `openai`, `anthropic`
@@ -152,3 +165,5 @@ curl -fsS http://localhost:${DASHBOARD_PORT:-3000}/healthz
 ## 배포
 
 `main`에 push하면 GitHub Actions가 Docker 이미지를 갱신하고 NAS Watchtower가 `toro-bot` 컨테이너를 교체한다. 배포 후에는 `/healthz`, 실제 Discord 멘션, 명령어 목록, `/music` 화면을 확인한다.
+
+게임하는 동안에는 main에 머지하지 않는다 (자동 배포가 진행 중인 판을 끝낸다). 웹 게임에는 `TORO_PUBLIC_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` 설정과 Discord 개발자 포털 OAuth2 Redirect(`<TORO_PUBLIC_URL>/api/auth/discord/callback`) 등록이 필요하다.
