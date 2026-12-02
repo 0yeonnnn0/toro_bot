@@ -7,6 +7,7 @@ import Logs from './pages/Logs'
 import Settings from './pages/Settings'
 import Login from './pages/Login'
 import Music from './pages/Music'
+import LimitTable from './pages/game/LimitTable'
 
 function AdminLayout({ children }: { children: React.ReactNode }) {
   const [authed, setAuthed] = useState<boolean | null>(null)
@@ -36,6 +37,7 @@ function App() {
         <Route path="/admin/logs" element={<AdminLayout><Logs /></AdminLayout>} />
         <Route path="/admin/settings" element={<AdminLayout><Settings /></AdminLayout>} />
         <Route path="/admin/music" element={<AdminLayout><Music editable /></AdminLayout>} />
+        <Route path="/game/limit/:code" element={<LimitTable />} />
         <Route path="/" element={<Navigate to="/music" replace />} />
         <Route path="*" element={<Navigate to="/music" replace />} />
       </Routes>
