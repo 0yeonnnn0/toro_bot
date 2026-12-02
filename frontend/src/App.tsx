@@ -12,7 +12,7 @@ function AdminLayout({ children }: { children: React.ReactNode }) {
   const [authed, setAuthed] = useState<boolean | null>(null)
 
   useEffect(() => {
-    fetch('/api/status').then(response => setAuthed(response.status !== 401)).catch(() => setAuthed(false))
+    fetch('/api/admin/status').then(response => setAuthed(response.status !== 401)).catch(() => setAuthed(false))
   }, [])
 
   if (authed === null) return null

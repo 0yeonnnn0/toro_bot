@@ -25,16 +25,16 @@ export default function Settings() {
   const [editingKeys, setEditingKeys] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    fetch('/api/config').then(r => r.json()).then(d => {
+    fetch('/api/admin/config').then(r => r.json()).then(d => {
       setProvider(d.aiProvider || 'codex')
       setModel(d.model || 'codex-cli-default')
       setImageRecognition(d.imageRecognition ?? true)
     }).catch(() => toast.error('설정 로드 실패'))
-    fetch('/api/keys').then(r => r.json()).then(setApiKeys).catch(() => {})
+    fetch('/api/admin/keys').then(r => r.json()).then(setApiKeys).catch(() => {})
   }, [])
 
   const saveModel = async () => {
-    const res = await fetch('/api/config', {
+    const res = await fetch('/api/admin/config', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ aiProvider: provider, model, imageRecognition }),
@@ -46,7 +46,7 @@ export default function Settings() {
   const saveKeys = async () => {
     const updates = Object.fromEntries(Object.entries(editingKeys).filter(([, value]) => value))
     if (Object.keys(updates).length === 0) return toast('변경된 키가 없습니다')
-    const res = await fetch('/api/keys', {
+    const res = await fetch('/api/admin/keys', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
@@ -54,7 +54,7 @@ export default function Settings() {
     if (!res.ok) return toast.error('저장 실패')
     toast.success('키 저장 완료')
     setEditingKeys({})
-    setApiKeys(await fetch('/api/keys').then(r => r.json()))
+    setApiKeys(await fetch('/api/admin/keys').then(r => r.json()))
   }
 
   const models = MODEL_OPTIONS[provider] || []

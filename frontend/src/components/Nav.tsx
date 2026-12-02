@@ -9,7 +9,7 @@ export default function Nav() {
 
   useEffect(() => { setMounted(true) }, [])
   useEffect(() => {
-    const check = () => fetch('/api/status').then(r => r.json()).then(d => setOnline(d.online)).catch(() => {})
+    const check = () => fetch('/api/admin/status').then(r => r.json()).then(d => setOnline(d.online)).catch(() => {})
     check()
     const id = setInterval(check, 10000)
     return () => clearInterval(id)

@@ -11,14 +11,14 @@ export default function Logs() {
   const [logDates, setLogDates] = useState<string[]>([])
 
   useEffect(() => {
-    fetch('/api/log-dates').then(r => r.json()).then(setLogDates).catch(() => {})
+    fetch('/api/admin/log-dates').then(r => r.json()).then(setLogDates).catch(() => {})
   }, [])
 
   useEffect(() => {
     const fetchData = () => {
-      fetch(`/api/logs?date=${logDate}`).then(r => r.json()).then(data => setLogs(data.reverse())).catch(() => {})
-      fetch('/api/events').then(r => r.json()).then(setEvents).catch(() => {})
-      fetch('/api/errors').then(r => r.json()).then(setErrors).catch(() => {})
+      fetch(`/api/admin/logs?date=${logDate}`).then(r => r.json()).then(data => setLogs(data.reverse())).catch(() => {})
+      fetch('/api/admin/events').then(r => r.json()).then(setEvents).catch(() => {})
+      fetch('/api/admin/errors').then(r => r.json()).then(setErrors).catch(() => {})
     }
     fetchData()
     const id = setInterval(fetchData, 5000)
