@@ -1,7 +1,10 @@
 import path from "path";
 import crypto from "crypto";
 import express from "express";
-import apiRoutes from "./routes/api";
+import adminRoutes from "./routes/api";
+import publicRoutes from "./routes/public";
+import { readCookie } from "./discord-oauth";
+import { jsonErrorHandler } from "./error-handler";
 import { state } from "../shared/state";
 
 const FRONTEND_DIR = path.join(__dirname, "../../frontend/dist");
@@ -37,7 +40,13 @@ export function createServer(): express.Application {
   });
 
 
-  app.post("/api/login", (req, res) => {
+  // 공개 API: 열리는 경로 목록은 routes/public.ts 에 적혀 있다.
+  app.use("/api", publicRoutes);
+
+  // 관리자 API: /api/admin 아래는 /login 을 빼고 전부 관리자 로그인이 필요하다.
+  const admin = express.Router();
+
+  admin.post("/login", (req, res) => {
     const secret = getSecret();
     if (!secret || secret === "changeme") {
       return res.status(503).json({ error: "dashboard secret is not configured" });
@@ -57,28 +66,31 @@ export function createServer(): express.Application {
     res.status(401).json({ error: "wrong password" });
   });
 
-  app.use("/api", (req, res, next) => {
+  admin.use((req, res, next) => {
     const secret = getSecret();
-    if (req.path.startsWith("/music-logs")) {
-      return next();
-    }
     if (!secret || secret === "changeme") {
       return res.status(503).json({ error: "dashboard secret is not configured" });
     }
-    const cookieHeader = req.headers.cookie || "";
-    const sidMatch = cookieHeader.match(/sid=([^;]+)/);
-    if (sidMatch && sessions.has(sidMatch[1])) return next();
+    // 쿠키 이름을 정확히 비교한다 (정규식은 게임 로그인 쿠키 toro_user_sid 에도 걸렸다)
+    const sid = readCookie(req.headers.cookie, "sid");
+    if (sid && sessions.has(sid)) return next();
     if (req.headers.authorization === secret) return next();
     res.status(401).json({ error: "unauthorized" });
   });
 
-  app.use("/api", apiRoutes);
+  admin.use(adminRoutes);
+  app.use("/api/admin", admin);
+
+  // 그 밖의 /api 경로는 모두 404
   app.use("/api", (_req, res) => res.status(404).json({ error: "not found" }));
   app.use(express.static(FRONTEND_DIR));
 
   app.get("*", (_req, res) => {
     res.sendFile(path.join(FRONTEND_DIR, "index.html"));
   });
+
+  // 마지막: 본문 해석 실패 등도 JSON 으로 답한다
+  app.use(jsonErrorHandler);
 
   return app;
 }

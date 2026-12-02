@@ -1,12 +1,11 @@
 import crypto from "crypto";
 
 const DISCORD_API_BASE = "https://discord.com/api/v10";
-const MANAGE_GUILD = 1n << 5n;
-const ADMINISTRATOR = 1n << 3n;
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_OAUTH_STATES = 2_048;
-const MAX_WEB_SESSIONS = 10_000;
+// 로그인 후 돌아갈 수 있는 주소: 게임 화면(/game/<종류>/<방코드>)만 허용한다
+const RETURN_TO_PATTERN = /^\/game\/[a-z]+\/[A-Za-z0-9]{4,16}$/;
+const DEFAULT_RETURN_TO = "/";
 
 export interface DiscordOAuthConfig {
   clientId: string;
@@ -21,39 +20,24 @@ export interface DiscordIdentity {
   avatar?: string | null;
 }
 
-export interface DiscordGuildSummary {
-  id: string;
-  name: string;
-  icon?: string | null;
-  owner?: boolean;
-  permissions: string;
-}
-
-export interface DiscordWebSession {
-  user: DiscordIdentity;
-  guilds: DiscordGuildSummary[];
+interface PendingOAuthState {
+  returnTo: string;
   expiresAt: number;
 }
 
-const oauthStates = new Map<string, number>();
-const sessions = new Map<string, DiscordWebSession>();
+// 로그인 중간 상태(state)는 몇 분짜리라 메모리에 둔다
+const oauthStates = new Map<string, PendingOAuthState>();
 
-export function pruneDiscordOAuthStores(now = Date.now()): { statesRemoved: number; sessionsRemoved: number } {
-  let statesRemoved = 0;
-  let sessionsRemoved = 0;
-  for (const [state, expiresAt] of oauthStates) {
-    if (expiresAt < now) {
+/** 만료된 state 를 지우고 지운 개수를 돌려준다. */
+export function pruneDiscordOAuthStates(now = Date.now()): number {
+  let removed = 0;
+  for (const [state, pending] of oauthStates) {
+    if (pending.expiresAt < now) {
       oauthStates.delete(state);
-      statesRemoved += 1;
+      removed += 1;
     }
   }
-  for (const [sessionId, session] of sessions) {
-    if (session.expiresAt < now) {
-      sessions.delete(sessionId);
-      sessionsRemoved += 1;
-    }
-  }
-  return { statesRemoved, sessionsRemoved };
+  return removed;
 }
 
 function evictOldest<K, V>(store: Map<K, V>, limit: number): void {
@@ -64,9 +48,16 @@ function evictOldest<K, V>(store: Map<K, V>, limit: number): void {
   }
 }
 
-function publicBaseUrl(): string {
+/** 공개 주소 (끝의 `/` 제거). 설정이 없으면 빈 문자열. */
+export function publicBaseUrl(): string {
   return (process.env.TORO_PUBLIC_URL || process.env.PUBLIC_BASE_URL || process.env.DASHBOARD_PUBLIC_URL || "")
     .replace(/\/$/, "");
+}
+
+/** 돌아갈 주소가 게임 화면 상대 경로일 때만 그대로, 아니면 `/`. */
+export function sanitizeReturnTo(raw: unknown): string {
+  if (typeof raw !== "string" || !RETURN_TO_PATTERN.test(raw)) return DEFAULT_RETURN_TO;
+  return raw;
 }
 
 export function getDiscordOAuthConfig(): DiscordOAuthConfig | null {
@@ -83,34 +74,27 @@ export function buildDiscordAuthorizeUrl(config: DiscordOAuthConfig, state: stri
     client_id: config.clientId,
     response_type: "code",
     redirect_uri: config.redirectUri,
-    scope: "identify guilds",
+    scope: "identify",
     state,
   });
   return `https://discord.com/oauth2/authorize?${params.toString()}`;
 }
 
-export function canManageDiscordGuild(guild: Pick<DiscordGuildSummary, "owner" | "permissions">): boolean {
-  if (guild.owner) return true;
-  try {
-    const permissions = BigInt(guild.permissions || "0");
-    return (permissions & MANAGE_GUILD) === MANAGE_GUILD || (permissions & ADMINISTRATOR) === ADMINISTRATOR;
-  } catch {
-    return false;
-  }
-}
-
-export function createDiscordOAuthState(now = Date.now()): string {
-  pruneDiscordOAuthStores(now);
+/** 새 state 를 만들고 돌아갈 주소를 함께 기억한다. */
+export function createDiscordOAuthState(returnTo: string, now = Date.now()): string {
+  pruneDiscordOAuthStates(now);
   evictOldest(oauthStates, MAX_OAUTH_STATES);
   const state = crypto.randomBytes(24).toString("base64url");
-  oauthStates.set(state, now + STATE_TTL_MS);
+  oauthStates.set(state, { returnTo: sanitizeReturnTo(returnTo), expiresAt: now + STATE_TTL_MS });
   return state;
 }
 
-export function consumeDiscordOAuthState(state: string, now = Date.now()): boolean {
-  const expiresAt = oauthStates.get(state);
+/** state 를 한 번만 꺼낸다. 없거나 만료면 null. */
+export function consumeDiscordOAuthState(state: string, now = Date.now()): { returnTo: string } | null {
+  const pending = oauthStates.get(state);
   oauthStates.delete(state);
-  return typeof expiresAt === "number" && expiresAt >= now;
+  if (!pending || pending.expiresAt < now) return null;
+  return { returnTo: pending.returnTo };
 }
 
 export async function exchangeDiscordCode(code: string, config: DiscordOAuthConfig): Promise<string> {
@@ -143,37 +127,18 @@ export async function fetchDiscordIdentity(accessToken: string): Promise<Discord
   return discordGet<DiscordIdentity>("/users/@me", accessToken);
 }
 
-export async function fetchDiscordGuilds(accessToken: string): Promise<DiscordGuildSummary[]> {
-  return discordGet<DiscordGuildSummary[]>("/users/@me/guilds", accessToken);
-}
-
-export function createDiscordWebSession(user: DiscordIdentity, guilds: DiscordGuildSummary[], now = Date.now()): string {
-  pruneDiscordOAuthStores(now);
-  evictOldest(sessions, MAX_WEB_SESSIONS);
-  const sessionId = crypto.randomUUID();
-  sessions.set(sessionId, { user, guilds, expiresAt: now + SESSION_TTL_MS });
-  return sessionId;
-}
-
-export function getDiscordWebSession(sessionId: string | undefined, now = Date.now()): DiscordWebSession | null {
-  if (!sessionId) return null;
-  const session = sessions.get(sessionId);
-  if (!session || session.expiresAt < now) {
-    sessions.delete(sessionId);
-    return null;
-  }
-  return session;
-}
-
-export function deleteDiscordWebSession(sessionId: string | undefined): void {
-  if (sessionId) sessions.delete(sessionId);
-}
-
 export function readCookie(cookieHeader: string | undefined, name: string): string | undefined {
   if (!cookieHeader) return undefined;
   for (const item of cookieHeader.split(";")) {
     const [key, ...value] = item.trim().split("=");
-    if (key === name) return decodeURIComponent(value.join("="));
+    if (key === name) {
+      try {
+        return decodeURIComponent(value.join("="));
+      } catch {
+        // 잘못 인코딩된 쿠키 값은 없는 것으로 본다
+        return undefined;
+      }
+    }
   }
   return undefined;
 }

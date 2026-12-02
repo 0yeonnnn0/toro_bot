@@ -6,7 +6,7 @@ export default function Dashboard() {
   const [status, setStatus] = useState<BotStatus | null>(null)
 
   useEffect(() => {
-    const fetchStatus = () => fetch('/api/status').then(r => r.json()).then(setStatus).catch(() => {})
+    const fetchStatus = () => fetch('/api/admin/status').then(r => r.json()).then(setStatus).catch(() => {})
     fetchStatus()
     const id = setInterval(fetchStatus, 5000)
     return () => clearInterval(id)
