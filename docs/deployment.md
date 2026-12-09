@@ -87,7 +87,9 @@ Task Scheduler에 기존 `/volume1/docker/discord-bot/nas-sync.sh`가 등록되�
 
 ## 옛 DB 테이블
 
-팀·대화 기록·메모·캘린더 기능의 코드는 지웠지만, Prisma 스키마에는 `Team`, `TeamMember`, `ActiveTeamSelection`, `TeamInvite`, `Conversation`, `ConversationMessage`, `Memo`, `TeamCalendarConnection` 테이블과 `TeamRole` enum이 남아 있다. 컨테이너 시작 때 `prisma migrate deploy`가 자동으로 돌기 때문에, 테이블을 지우는 마이그레이션을 main에 올리는 순간 NAS DB의 해당 데이터가 되돌릴 수 없게 지워진다. 그러므로 NAS `data/`를 먼저 백업한 뒤 별도 변경으로 삭제할 예정이다.
+팀·대화 기록·메모·캘린더 기능이 쓰던 `Team`, `TeamMember`, `ActiveTeamSelection`, `TeamInvite`, `Conversation`, `ConversationMessage`, `Memo`, `TeamCalendarConnection` 테이블과 `TeamRole` enum은 2026-12-09 마이그레이션 `20261209150547_drop_legacy_team_tables`로 삭제했다. 컨테이너 시작 때 `prisma migrate deploy`가 자동으로 적용하므로, 이 마이그레이션이 main에 올라간 뒤 처음 뜨는 컨테이너에서 NAS DB의 해당 테이블과 데이터가 지워진다. 되돌릴 수 없다. 공모전(`Contest*`)과 `WebSession` 테이블은 건드리지 않는다.
+
+이전 이미지로 되돌려도 `prisma migrate deploy`는 "적용할 마이그레이션 없음"으로 통과하고 옛 테이블은 다시 만들지 않는다. 옛 테이블을 쓰지 않는 이미지(팀·캘린더·메모 코드를 지운 뒤의 이미지)로만 되돌린다.
 
 캘린더 기능이 쓰던 `data/token-encryption.key`가 NAS에 남아 있으면 백업 후 지워도 된다.
 

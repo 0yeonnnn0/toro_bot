@@ -101,7 +101,7 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 
 - `.env` — 비밀값과 설정 (커밋 금지). 템플릿은 `.env.example`
 - `data/` — `state.json`, `logs/`, `music-logs.json`, SQLite DB. git 과 Docker 빌드에서 제외
-- `prisma/schema.prisma` — 쓰는 모델: `Contest*`, `WebSession`. 옛 모델 `Team`·`TeamMember`·`ActiveTeamSelection`·`TeamInvite`·`Conversation`·`ConversationMessage`·`Memo`·`TeamCalendarConnection`, enum `TeamRole` 은 스키마에 남아 있고 코드는 쓰지 않는다. NAS 백업 후 테이블을 지우는 마이그레이션으로 삭제 예정
+- `prisma/schema.prisma` — 모델: `Contest*`, `WebSession`. 옛 모델 `Team`·`TeamMember`·`ActiveTeamSelection`·`TeamInvite`·`Conversation`·`ConversationMessage`·`Memo`·`TeamCalendarConnection`, enum `TeamRole` 은 2026-12-09 마이그레이션(`20261209150547_drop_legacy_team_tables`)으로 삭제했다(배포 시 자동 적용, 되돌릴 수 없음)
 - `Dockerfile` — frontend 빌드 → backend 빌드 → 운영 이미지(ffmpeg, yt-dlp, Codex CLI 포함). 시작할 때 `prisma migrate deploy`
 
 ## Coding guidelines

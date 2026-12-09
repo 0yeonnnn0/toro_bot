@@ -80,7 +80,7 @@
 - 말투 프리셋과 오늘의 NPC
 - `/say` TTS 명령
 
-이 기능들의 코드는 지웠다. 다만 Prisma 스키마에는 옛 테이블(`Team`, `TeamMember`, `ActiveTeamSelection`, `TeamInvite`, `Conversation`, `ConversationMessage`, `Memo`, `TeamCalendarConnection`)과 `TeamRole` enum이 남아 있다. NAS DB를 백업한 뒤 테이블을 지우는 마이그레이션으로 삭제할 예정이다.
+이 기능들의 코드는 지웠다. 이 기능들이 쓰던 옛 테이블(`Team`, `TeamMember`, `ActiveTeamSelection`, `TeamInvite`, `Conversation`, `ConversationMessage`, `Memo`, `TeamCalendarConnection`)과 `TeamRole` enum은 2026-12-09 마이그레이션(`20261209150547_drop_legacy_team_tables`)으로 삭제했다. 배포 때 `prisma migrate deploy`가 자동으로 적용하며, 테이블과 그 안의 데이터는 되돌릴 수 없다. 이전 이미지로 되돌려도 테이블은 다시 생기지 않는다.
 
 시작 시 과거 음악 기록의 요청자 이름은 제거되고, 과거 `userStats`·`keywords` 상태와 옛 설정 키는 다음 상태 저장 때 제외된다. 운영자는 백업 후 `data/chat-logs.json`, `data/vectors/`, 기존 사용자 메모 파일, `data/token-encryption.key`를 삭제한다.
 
