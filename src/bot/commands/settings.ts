@@ -22,7 +22,7 @@ export async function handleHelp(interaction: ChatInputCommandInteraction): Prom
           "`/play` — 유튜브 음악 검색/재생",
           "`/nowplaying` — 현재 곡과 컨트롤러",
           "`/skip` · `/stop` · `/pause` — 재생 컨트롤",
-          "`/queue` · `/remove` · `/volume` · `/autoplay` — 대기열 관리",
+          "`/queue` · `/remove` · `/autoplay` — 대기열 관리",
         ].join("\n"),
       },
       {

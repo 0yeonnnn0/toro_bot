@@ -16,8 +16,6 @@ import {
   getAutoplay,
   triggerAutoplayNow,
   parseArtist,
-  setVolume,
-  getVolume,
   isPaused,
 } from "../music";
 import { makePlayEmbed, buildControllerEmbed, buildControllerButtons, showSearchPage } from "./music-ui";
@@ -137,22 +135,6 @@ export async function handleNowPlaying(interaction: ChatInputCommandInteraction)
   const row = buildControllerButtons(paused);
 
   await interaction.reply({ embeds: [embed], components: [row] });
-}
-
-// ── /volume ──
-export async function handleVolume(interaction: ChatInputCommandInteraction): Promise<void> {
-  const guildId = interaction.guildId;
-  if (!guildId) return;
-
-  const level = interaction.options.getInteger("level");
-
-  if (level === null) {
-    await interaction.reply(`현재 볼륨: **${getVolume(guildId)}%**`);
-    return;
-  }
-
-  const result = setVolume(guildId, level / 100);
-  await interaction.reply(`볼륨: **${result}%**`);
 }
 
 // ── /autoplay ──

@@ -45,4 +45,10 @@ describe("registered Discord commands", () => {
     expect(names).toContain("draw");
     expect(names).toContain("play");
   });
+
+  it("plays music at the original loudness without a volume command", () => {
+    const names = commands.map(command => command.name);
+
+    expect(names).not.toContain("volume");
+  });
 });

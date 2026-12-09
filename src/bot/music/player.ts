@@ -12,7 +12,7 @@ import type { VoiceBasedChannel } from "discord.js";
 import { addMusicLog } from "../../dashboard/music-logs";
 import { parseArtist, normTitle, parseDurationStr, LEAVE_TIMEOUT, trackThumbnailUrl } from "./utils";
 import { autoplayNext } from "./autoplay";
-import { downloadAudio, createAudioStreamFromFile, cleanupFile } from "./stream";
+import { downloadAudio, createAudioResourceFromDownload, cleanupFile, type DownloadedAudio } from "./stream";
 
 // ── Activity callback (순환 의존성 해결) ──
 let onActivityChange: ((title: string | null) => void) | null = null;
@@ -49,8 +49,6 @@ export interface GuildQueue {
   playedUrls: Set<string>;
   playedTitles: Set<string>;
   artistHistory: Map<string, number>;
-  volume: number; // 0.0 ~ 1.0
-  currentResource: import("@discordjs/voice").AudioResource | null;
   currentFile: string | null; // 현재 재생 중인 임시 파일
   history: Track[]; // 이전 곡 스택
   skipToHistory: boolean; // prev 호출 시 Idle에서 history push 방지
@@ -59,8 +57,8 @@ export interface GuildQueue {
 // ── State ──
 export const queues = new Map<string, GuildQueue>();
 
-// 프리페치 캐시: URL → 다운로드된 파일 경로
-const prefetchCache = new Map<string, Promise<string>>();
+// 프리페치 캐시: URL → 다운로드된 파일 (실패하면 null)
+const prefetchCache = new Map<string, Promise<DownloadedAudio | null>>();
 
 function prefetchNext(guildId: string): void {
   const queue = queues.get(guildId);
@@ -71,7 +69,7 @@ function prefetchNext(guildId: string): void {
   prefetchCache.set(nextTrack.url, downloadAudio(nextTrack.url).catch((err) => {
     console.error(`[PREFETCH] 실패: ${(err as Error).message}`);
     prefetchCache.delete(nextTrack.url);
-    return "";
+    return null;
   }));
 }
 
@@ -197,18 +195,6 @@ export function getAutoplay(guildId: string): { enabled: boolean; genre: string 
   return { enabled: queue?.autoplay || false, genre: queue?.autoplayGenre || null };
 }
 
-export function setVolume(guildId: string, vol: number): number {
-  const queue = queues.get(guildId);
-  if (!queue) return 50;
-  queue.volume = Math.max(0, Math.min(1, vol));
-  queue.currentResource?.volume?.setVolume(queue.volume);
-  return Math.round(queue.volume * 100);
-}
-
-export function getVolume(guildId: string): number {
-  return Math.round((queues.get(guildId)?.volume ?? 0.3) * 100);
-}
-
 export async function triggerAutoplayNow(guildId: string): Promise<void> {
   const queue = queues.get(guildId);
   if (!queue || !queue.autoplay || queue.tracks.length === 0) return;
@@ -250,8 +236,6 @@ export async function playTrackDirect(
       playedUrls: new Set(),
       playedTitles: new Set(),
       artistHistory: new Map(),
-      volume: 0.3,
-      currentResource: null,
       history: [],
       skipToHistory: false,
       currentFile: null,
@@ -348,21 +332,21 @@ export async function playNext(guildId: string): Promise<void> {
 
   try {
     // 프리페치 캐시에 있으면 사용, 없으면 새로 다운로드
-    let filePath: string;
+    let audio: DownloadedAudio;
     const cached = prefetchCache.get(track.url);
     if (cached) {
       prefetchCache.delete(track.url);
-      filePath = await cached;
-      if (!filePath) throw new Error("프리페치 실패, 재다운로드");
+      const prefetched = await cached;
+      if (!prefetched) throw new Error("프리페치 실패, 재다운로드");
+      audio = prefetched;
       console.log(`[PLAY] 프리페치 캐시 사용: ${track.title}`);
     } else {
       console.log(`[PLAY] 다운로드 시작: ${track.title}`);
-      filePath = await downloadAudio(track.url);
+      audio = await downloadAudio(track.url);
     }
 
-    queue.currentFile = filePath;
-    const resource = createAudioStreamFromFile(filePath, queue.volume);
-    queue.currentResource = resource;
+    queue.currentFile = audio.filePath;
+    const resource = createAudioResourceFromDownload(audio);
     queue.player.play(resource);
     queue.playing = true;
     setNowPlayingActivity(track.title);
