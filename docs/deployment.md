@@ -100,7 +100,3 @@ cat .env | grep -E '^(DATABASE_URL|DISCORD_TOKEN|DASHBOARD_SECRET|AI_PROVIDER|TO
 ### TORO public URL default
 
 NAS 기본 공개 URL은 `https://bot.yeonnnn.xyz`다. Google Calendar OAuth redirect URI는 `https://bot.yeonnnn.xyz/api/calendar/oauth/callback`을 Google Cloud Console에 등록한다.
-
-### RAG embeddings
-
-RAG는 팀별 `teamId` 메타데이터로 저장/검색된다. 기본 provider는 `google` + `gemini-embedding-001`이고, OpenAI API key를 쓰는 경우 `EMBEDDING_PROVIDER=openai`, `EMBEDDING_MODEL=text-embedding-3-small`로 바꿀 수 있다. Codex CLI에는 공식 embedding/vector API가 없어 RAG embedding backend로 직접 쓰지는 않는다. 웹 대시보드 `/admin/rag`에서 provider/model, 팀별 벡터 수, 최근 벡터, 검색, embedding health check를 확인한다.

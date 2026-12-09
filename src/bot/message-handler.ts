@@ -137,7 +137,6 @@ export function setupMessageHandler(client: Client): void {
         triggerReason: "mention",
         botReply: null,
         responseTime: Date.now() - startTime,
-        ragHits: 0,
         error: null,
         model: lastUsedModel,
       });
@@ -159,7 +158,6 @@ export function setupMessageHandler(client: Client): void {
         triggerReason: "mention",
         botReply: null,
         responseTime,
-        ragHits: 0,
         error: isRateLimit ? "rate_limit" : "api_error",
         model: null,
       });

@@ -98,7 +98,7 @@ export default function Settings() {
           <div className="model-info-item"><span className="model-info-label">Memory</span><span className="model-info-value">최근 Discord 대화만 요청 시 조회</span><span className="model-info-badge fixed">일회성</span></div>
           <div className="model-info-item"><span className="model-info-label">Persona</span><span className="model-info-value">TORO 단일 말투</span><span className="model-info-badge fixed">고정</span></div>
         </div>
-        <p className="form-hint">프리셋, 오늘의 NPC, RAG, 사용자 프로필, 공개 웹 채팅은 비활성화되어 있습니다.</p>
+        <p className="form-hint">프리셋, 오늘의 NPC, 사용자 프로필, 공개 웹 채팅은 비활성화되어 있습니다.</p>
       </div>
 
       <div className="panel">

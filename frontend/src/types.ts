@@ -41,7 +41,6 @@ export interface LogEntry {
   triggerReason: "mention" | "random" | null;
   botReply: string | null;
   responseTime: number | null;
-  ragHits: number;
   error: string | null;
   model: string | null;
 }
@@ -72,41 +71,6 @@ export interface Preset extends PresetInfo {
   ownerSuffix: string;
   userSuffix: string;
   voice: string;
-}
-
-export interface RagStats {
-  vectorCount: number;
-  indexCreated: boolean;
-  enabled: boolean;
-  provider: string;
-  model: string;
-  teams: Record<string, number>;
-}
-
-export interface RagVector {
-  id: string;
-  channel: string;
-  teamId: string | null;
-  timestamp: number;
-  text: string;
-  messageCount: number;
-  hits: number;
-  lastHit: number | null;
-}
-
-export interface SearchResult {
-  id: string;
-  text: string;
-  channel: string;
-  teamId: string | null;
-  timestamp: number;
-  score: number;
-}
-
-export interface TimelineEntry {
-  date: string;
-  stored: number;
-  hits: number;
 }
 
 export interface ChatLogEntry {

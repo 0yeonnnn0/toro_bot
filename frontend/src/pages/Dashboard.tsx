@@ -54,7 +54,7 @@ export default function Dashboard() {
       <div className="panel section-gap">
         <div className="panel-header"><span className="panel-title">Product Policy</span></div>
         <p>TORO는 멘션받았을 때 Discord의 최근 채널·스레드 메시지만 읽습니다.</p>
-        <p className="form-hint">장기 대화 기억, 사용자 프로필, RAG 벡터, 공개 웹 채팅은 사용하지 않습니다.</p>
+        <p className="form-hint">장기 대화 기억, 사용자 프로필, 공개 웹 채팅은 사용하지 않습니다.</p>
       </div>
     </div>
   )

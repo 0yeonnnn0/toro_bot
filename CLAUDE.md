@@ -47,13 +47,12 @@ gh pr create --base develop        # develop으로 PR
 
 ### Backend (`src/`)
 
-- `src/index.ts` — entrypoint; boots RAG, vault, bot, and dashboard server
-- `src/bot/client.ts` — Discord message handler, auto-participation logic (auto/interval/mute modes), mention handling, conversation buffer for RAG, image extraction
+- `src/index.ts` — entrypoint; boots the Discord bot and dashboard server
+- `src/bot/client.ts` — Discord message handler, auto-participation logic (auto/interval/mute modes), mention handling, image extraction
 - `src/bot/ai.ts` — multi-provider AI calls (Anthropic/OpenAI/Google) with automatic fallback to `gemma-3-27b-it` on rate limits; exports `getReply()`, `judgeAndReply()`, `callAI()`
 - `src/bot/commands/` — slash command definitions and handlers (`/draw`, `/say`, `/summary`, `/mute`, `/내정보`, `/status`, 팀, 캘린더, 음악)
 - `src/bot/prompt.ts` — preset system; loads/saves presets from `data/presets.json`; builds system prompt with owner/user suffix based on `OWNER_ID`
 - `src/bot/history.ts` — per-channel message history (max 30), in-memory only
-- `src/bot/rag.ts` — vector search via vectra + Google `gemini-embedding-001`; stores conversation chunks, searches relevant context
 - `src/bot/vault.ts` — Obsidian vault integration; reads/writes user `.md` notes in `VAULT_PATH/TORO/users/`; AI-driven info extraction from conversations with `[[Obsidian links]]` for keywords
 - `src/bot/draw.ts` — Codex-first image generation for /draw, with OpenAI image API fallback
 - `src/bot/tts.ts` — Google TTS with 6 voice options
@@ -70,7 +69,7 @@ gh pr create --base develop        # develop으로 PR
 - `frontend/src/App.tsx` — router; public `/chat` + auth-gated `/admin/*`
 - `frontend/src/main.tsx` — React root with `next-themes` ThemeProvider (light/dark)
 - `frontend/src/pages/Dashboard.tsx` — overview with live stats, user ranking, trending keywords
-- `frontend/src/pages/Settings.tsx` — 3-tab settings (AI config, prompt presets, RAG memory); includes floating live test chat
+- `frontend/src/pages/Settings.tsx` — settings (AI model, image recognition, API keys)
 - `frontend/src/pages/Logs.tsx` — 4-tab log viewer (messages, web chat, events, errors) with pagination
 - `frontend/src/pages/Login.tsx` — password login
 - `frontend/src/pages/Chat.tsx` — KakaoTalk-style public web chat with character selection
@@ -84,7 +83,6 @@ gh pr create --base develop        # develop으로 PR
 - `data/presets.json` — custom preset overrides (merged with code defaults)
 - `data/active-preset.json` — current active preset ID
 - `data/preset-order.json` — preset display order
-- `data/vectors/` — vectra index files for RAG
 - `Dockerfile` — multi-stage build (frontend → backend → production alpine)
 - `.github/workflows/ci.yml` — typecheck + test + frontend build on push
 - `.github/workflows/deploy.yml` — Docker Hub push on main branch
@@ -98,9 +96,9 @@ Discord message → client.ts
   ├─ bot message → ignore
   ├─ !모드 command → preset change
   │
-  ├─ add to history + stats + keyword tracking + RAG buffer
+  ├─ add to history + stats + keyword tracking
   │
-  ├─ @mention → immediate reply (RAG + URL scrape + vault context)
+  ├─ @mention → immediate reply (URL scrape + vault context)
   │
   └─ replyMode check:
       ├─ "mute" → skip
@@ -114,7 +112,7 @@ Discord message → client.ts
 
 - `callAI()` is the single entry point; dispatches to Anthropic/OpenAI/Google based on `state.config.aiProvider`
 - On 429/quota/500/503 errors, automatically falls back to `gemma-3-27b-it` (free Google model)
-- System prompt is built from active preset + owner/user suffix + RAG context + vault user profile
+- System prompt is built from active preset + owner/user suffix + vault user profile
 
 ### Vault integration
 
@@ -130,12 +128,6 @@ Discord message → client.ts
 - Custom presets stored in `data/presets.json`, merged with defaults on startup
 - Each preset has: `prompt`, `ownerSuffix`, `userSuffix`, `voice`, `enabled`
 - `OWNER_ID` env var determines which suffix to append
-
-### RAG pipeline
-
-- Conversations buffered per-channel (5 messages) → embedded via `gemini-embedding-001` → stored in vectra index
-- On reply, query vector search (top 3, score > 0.5) → formatted as XML `<past_conversation>` context
-- Hit counts tracked in `data/rag-hits.json` for analytics
 
 ### Queue & rate limiting
 
@@ -197,8 +189,6 @@ Discord message → client.ts
 
 ## Open questions
 
-- Embedding model: `gemini-embedding-001` 사용 중 (`text-embedding-004`는 deprecated)
 - iOS vault sync: Remotely Save + WebDAV failed; using iCloud ↔ Mac ↔ Syncthing ↔ NAS relay (requires Mac to be on)
 - Consider daily conversation summary notes in `TORO/daily/` for long-term memory
 - Consider user relationship mapping for richer social context
-- RAG hit tracking exists but isn't surfaced in vault notes yet
