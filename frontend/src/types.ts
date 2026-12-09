@@ -13,7 +13,6 @@ export interface BotStatus {
     maxConcurrent: number;
   };
   config: {
-    replyChance: number;
     aiProvider: string;
     model: string;
   };
@@ -26,7 +25,7 @@ export interface LogEntry {
   author: string;
   content: string;
   botReplied: boolean;
-  triggerReason: "mention" | "random" | null;
+  triggerReason: "mention" | null;
   botReply: string | null;
   responseTime: number | null;
   error: string | null;

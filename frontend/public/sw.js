@@ -1,5 +1,6 @@
-const CACHE_NAME = 'toro-v1';
-const PRECACHE_URLS = ['/chat'];
+// 이름을 바꾸면 activate 때 옛 캐시(toro-v1: 없어진 /chat 화면)를 지운다
+const CACHE_NAME = 'toro-v2';
+const PRECACHE_URLS = ['/music'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
