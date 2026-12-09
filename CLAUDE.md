@@ -77,13 +77,14 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 ### 웹 서버 (`src/dashboard/`)
 
 - `server.ts` — `/healthz`, 공개 `/api`, 관리자 `/api/admin`(비밀번호 로그인, 메모리 세션 쿠키 `sid`), 정적 화면
-- `routes/public.ts` — 공개 경로 목록이 여기 적혀 있다: 음악 기록, Discord 로그인(`web-auth.ts`), 게임 API(`game.ts`, SSE). 개발용 `dev-game.ts` 는 `NODE_ENV=development` + `GAME_DEV_AUTH=1` 일 때만
+- `routes/public.ts` — 공개 경로 목록이 여기 적혀 있다: 음악 기록, 공개 음악 대기열(`public-music.ts`), Discord 로그인(`web-auth.ts`), 게임 API(`game.ts`, SSE). 개발용 `dev-game.ts` 는 `NODE_ENV=development` + `GAME_DEV_AUTH=1` 일 때만
+- `routes/public-music.ts` — 로그인 없는 대기열 보기·곡 추가만(`/api/music-queues…`). 설정 `publicMusicAdd`(기본 켜짐)가 꺼지면 403. 곡 추가는 IP 별 메모리 속도 제한(1분 5번, `CF-Connecting-IP` 우선), 검색어 200자, 요청자 `"Web"`. 응답 트랙은 `title·url·duration·thumbnail` 만 내보낸다(요청자 비노출). 순서 변경·삭제·자동 재생은 관리자 `music-control.ts` 에만 둔다
 - `routes/api.ts` — 관리자: `status.ts`(상태·설정·키), `logs.ts`(요청 로그), `music-control.ts`(대기열 편집)
 - `discord-oauth.ts`·`web-session-store.ts` — Discord OAuth2(`identify`)와 DB 세션(`WebSession`, 7일)
 
 ### 공통
 
-- `src/shared/state.ts` — 설정(`aiProvider`·`model`·`imageRecognition`·API 키·대시보드 비밀번호), 집계 통계, 이벤트·오류를 `data/state.json` 에 30초마다 저장. SIGTERM/SIGINT 때도 저장
+- `src/shared/state.ts` — 설정(`aiProvider`·`model`·`imageRecognition`·`publicMusicAdd`·API 키·대시보드 비밀번호. 옛 `state.json` 에 `publicMusicAdd` 가 없으면 켜짐), 집계 통계, 이벤트·오류를 `data/state.json` 에 30초마다 저장. SIGTERM/SIGINT 때도 저장
 - `src/shared/log-store.ts` — 비식별 요청 로그를 `data/logs/<날짜>.json` 에 저장
 - `src/shared/ai-defaults.ts` — provider 별 기본 모델, 옛 기본값 이전
 - `src/db/client.ts` — Prisma 클라이언트 (SQLite)
@@ -91,7 +92,8 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 ### Frontend (`frontend/src/`)
 
 - `App.tsx` — 라우터: 공개 `/music`, `/game/limit/:code` + 로그인 필요한 `/admin`, `/admin/logs`, `/admin/settings`, `/admin/music`
-- `pages/Music.tsx` — 공개는 재생 기록·통계, 관리자(`editable`)는 대기열 편집까지
+- `pages/Music.tsx` — 공개는 재생 기록·통계 + 공개 곡 추가가 켜져 있으면 대기열 보기·곡 추가(`/api/music-queues`), 관리자(`editable`)는 대기열 편집까지(`/api/admin/music`)
+- `pages/Settings.tsx` — 모델·이미지 인식·"공개 화면에서 곡 추가 허용" 스위치(누르면 바로 저장)·API 키
 - `pages/game/` — 한계선 웹 테이블 (상태 GET + SSE, 오류가 이어지면 폴링)
 - `pages/Dashboard.tsx`·`Logs.tsx`·`Settings.tsx`·`Login.tsx`, `components/Nav.tsx`
 - `style.css` — 관리자·음악 화면 디자인 (light/dark, `next-themes` class 방식). 게임 화면은 `pages/game/limit.css`

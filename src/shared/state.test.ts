@@ -53,3 +53,23 @@ describe("state", () => {
     expect(state.errors[0].type).toBe("rate_limit");
   });
 });
+
+describe("state config migration", () => {
+  it("turns public music adding on when an old state.json has no key", async () => {
+    vi.resetModules();
+    const oldState = JSON.stringify({ config: { aiProvider: "codex", model: "codex-cli-default", imageRecognition: false } });
+    vi.doMock("fs", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("fs")>();
+      const fake = { ...actual, existsSync: () => true, readFileSync: () => oldState };
+      return { ...fake, default: fake };
+    });
+    try {
+      const fresh = await import("./state");
+      expect(fresh.state.config.publicMusicAdd).toBe(true);
+      expect(fresh.state.config.imageRecognition).toBe(false);
+    } finally {
+      vi.doUnmock("fs");
+      vi.resetModules();
+    }
+  });
+});

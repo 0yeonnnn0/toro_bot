@@ -16,12 +16,13 @@ interface MusicStats {
   topTracks: { title: string; artist: string | null; count: number }[]
 }
 
+// 공개 API(/api/music-queues)는 요청자·자동 재생 정보를 내보내지 않는다 → 관리자 응답에만 있는 필드는 선택
 interface QueueTrack {
   title: string
   url: string
   duration: string
   thumbnail: string
-  requestedBy: string
+  requestedBy?: string
 }
 
 interface ActiveQueueSummary {
@@ -29,8 +30,8 @@ interface ActiveQueueSummary {
   guildName: string
   current: QueueTrack | null
   trackCount: number
-  autoplay: boolean
-  autoplayGenre: string | null
+  autoplay?: boolean
+  autoplayGenre?: string | null
 }
 
 interface MusicQueueDetail {
@@ -38,7 +39,19 @@ interface MusicQueueDetail {
   guildName: string
   nowPlaying: QueueTrack | null
   tracks: QueueTrack[]
-  autoplay: { enabled: boolean; genre: string | null }
+  autoplay?: { enabled: boolean; genre: string | null }
+}
+
+const ADMIN_QUEUE_API = '/api/admin/music/queues'
+const PUBLIC_QUEUE_API = '/api/music-queues'
+// 서버(routes/public-music.ts MAX_QUERY_LENGTH)와 같은 값
+const PUBLIC_QUERY_MAX_LENGTH = 200
+
+// 공개 화면 오류 문구 (관리자 화면은 서버 메시지를 그대로 쓴다)
+function publicErrorMessage(status: number, fallback: string): string {
+  if (status === 429) return '곡 추가 요청이 너무 많아요. 1분 뒤에 다시 시도해 주세요.'
+  if (status === 403) return '지금은 공개 화면에서 곡을 추가할 수 없어요. 관리자가 기능을 껐습니다.'
+  return fallback
 }
 
 function youtubeThumbnailUrl(url: string): string {
@@ -67,14 +80,18 @@ export default function Music({ editable = false }: { editable?: boolean }) {
   const [playlistStatus, setPlaylistStatus] = useState('')
   const [addQuery, setAddQuery] = useState('')
   const [busy, setBusy] = useState(false)
+  // 공개 화면에서 곡 추가가 켜져 있는지 (관리자 화면은 쓰지 않는다)
+  const [publicAdd, setPublicAdd] = useState(false)
   const perPage = 20
+  const queueApi = editable ? ADMIN_QUEUE_API : PUBLIC_QUEUE_API
+  const showPlaylist = editable || publicAdd
 
   const fetchQueueDetail = (guildId: string) => {
     if (!guildId) {
       setQueueDetail(null)
       return
     }
-    fetch(`/api/admin/music/queues/${guildId}`)
+    fetch(`${queueApi}/${guildId}`)
       .then(r => r.ok ? r.json() : null)
       .then(setQueueDetail)
       .catch(() => setQueueDetail(null))
@@ -83,19 +100,38 @@ export default function Music({ editable = false }: { editable?: boolean }) {
   const fetchData = () => {
     fetch('/api/music-logs?limit=500').then(r => r.json()).then(setLogs).catch(() => {})
     fetch('/api/music-logs/stats').then(r => r.json()).then(setStats).catch(() => {})
-    if (editable) {
-      fetch('/api/admin/music/queues')
-        .then(r => r.ok ? r.json() : [])
-        .then((items: ActiveQueueSummary[]) => {
-          setQueues(items)
-          setSelectedGuildId(current => {
-            const next = current && items.some(q => q.guildId === current) ? current : (items[0]?.guildId || '')
-            fetchQueueDetail(next)
-            return next
-          })
+    const fetchQueues = () => fetch(queueApi)
+      .then(r => r.ok ? r.json() : [])
+      .then((items: ActiveQueueSummary[]) => {
+        setQueues(items)
+        setSelectedGuildId(current => {
+          const next = current && items.some(q => q.guildId === current) ? current : (items[0]?.guildId || '')
+          fetchQueueDetail(next)
+          return next
         })
-        .catch(() => setQueues([]))
+      })
+      .catch(() => setQueues([]))
+
+    if (editable) {
+      fetchQueues()
+      return
     }
+    fetch(`${PUBLIC_QUEUE_API}/settings`)
+      .then(r => r.ok ? r.json() : { publicAdd: false })
+      .then((data: { publicAdd?: boolean }) => applyPublicAdd(!!data.publicAdd, fetchQueues))
+      .catch(() => applyPublicAdd(false, fetchQueues))
+  }
+
+  // 공개 추가가 꺼지면 대기열 탭을 닫고 기록 탭으로 돌아간다
+  const applyPublicAdd = (enabled: boolean, fetchQueues: () => void) => {
+    setPublicAdd(enabled)
+    if (enabled) {
+      fetchQueues()
+      return
+    }
+    setQueues([])
+    setQueueDetail(null)
+    setTab(current => current === 'playlist' ? 'history' : current)
   }
 
   useEffect(() => {
@@ -113,7 +149,10 @@ export default function Music({ editable = false }: { editable?: boolean }) {
     try {
       const res = await action()
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || '요청 실패')
+      if (!res.ok) {
+        const message = data.error || '요청 실패'
+        throw new Error(editable ? message : publicErrorMessage(res.status, message))
+      }
       if (data.tracks && queueDetail) {
         setQueueDetail({ ...queueDetail, tracks: data.tracks, nowPlaying: data.tracks[0] || null, autoplay: data.autoplay || queueDetail.autoplay })
       }
@@ -129,7 +168,7 @@ export default function Music({ editable = false }: { editable?: boolean }) {
   const addTrack = async () => {
     const query = addQuery.trim()
     if (!query) return
-    await updatePlaylist(() => fetch(`/api/admin/music/queues/${selectedGuildId}/tracks`, {
+    await updatePlaylist(() => fetch(`${queueApi}/${selectedGuildId}/tracks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query }),
@@ -158,7 +197,13 @@ export default function Music({ editable = false }: { editable?: boolean }) {
     <div className="stagger">
       <div className="page-header">
         <h1>Music</h1>
-        <p className="page-desc">요청자 정보 없이 현재 큐와 재생 기록을 관리합니다 — 10초 간격 갱신</p>
+        <p className="page-desc">
+          {editable
+            ? '요청자 정보 없이 현재 큐와 재생 기록을 관리합니다 — 10초 간격 갱신'
+            : publicAdd
+              ? '지금 대기열에 곡을 추가하고 재생 기록을 볼 수 있어요 — 10초 간격 갱신'
+              : '요청자 정보 없이 재생 기록과 통계를 보여줍니다 — 10초 간격 갱신'}
+        </p>
       </div>
 
       <div className="card-grid stagger" style={{ marginBottom: 'var(--space-8)' }}>
@@ -170,7 +215,7 @@ export default function Music({ editable = false }: { editable?: boolean }) {
           <div className="card-label">History</div>
           <div className="card-value">{logs.length.toLocaleString()}</div>
         </div>
-        {editable && (
+        {showPlaylist && (
           <div className="card">
             <div className="card-label">Active Queues</div>
             <div className="card-value">{queues.length.toLocaleString()}</div>
@@ -180,7 +225,7 @@ export default function Music({ editable = false }: { editable?: boolean }) {
 
       <div className="log-controls">
         <div className="nav-links" style={{ gap: '2px' }}>
-          {editable && (
+          {showPlaylist && (
             <a className={tab === 'playlist' ? 'active' : ''} onClick={() => { setTab('playlist'); setPage(0); refreshSelectedQueue() }} style={{ cursor: 'pointer' }}>
               Playlist
               <span className="mono" style={{ marginLeft: 6, fontSize: '0.7rem', opacity: 0.5 }}>
@@ -199,14 +244,20 @@ export default function Music({ editable = false }: { editable?: boolean }) {
         </div>
       </div>
 
-      {editable && tab === 'playlist' && (
+      {showPlaylist && tab === 'playlist' && (
         <div className="panel">
           <div className="panel-header">
             <div>
               <div className="panel-title">Current Playlist</div>
-              <p className="hint">디스코드 음악 큐를 기존 어드민 패널 안에서 조작합니다.</p>
+              <p className="hint">
+                {editable
+                  ? '디스코드 음악 큐를 기존 어드민 패널 안에서 조작합니다.'
+                  : '검색어나 YouTube URL로 지금 대기열에 곡을 추가할 수 있어요. 1분에 5번까지 추가할 수 있습니다.'}
+              </p>
             </div>
-            <span className="panel-badge">{queueDetail?.autoplay.enabled ? `AUTO ${queueDetail.autoplay.genre || 'ARTIST'}` : 'AUTO OFF'}</span>
+            {editable && (
+              <span className="panel-badge">{queueDetail?.autoplay?.enabled ? `AUTO ${queueDetail.autoplay.genre || 'ARTIST'}` : 'AUTO OFF'}</span>
+            )}
           </div>
 
           {queues.length === 0 ? (
@@ -224,24 +275,27 @@ export default function Music({ editable = false }: { editable?: boolean }) {
                   onKeyDown={(e) => { if (e.key === 'Enter') addTrack() }}
                   placeholder="검색어 또는 YouTube URL 추가"
                   aria-label="플레이리스트에 추가할 노래"
+                  maxLength={editable ? undefined : PUBLIC_QUERY_MAX_LENGTH}
                   style={{ maxWidth: 420 }}
                 />
                 <button className="btn btn-primary" disabled={busy || !addQuery.trim()} onClick={addTrack}>추가</button>
                 <button className="btn btn-ghost" disabled={busy} onClick={refreshSelectedQueue}>새로고침</button>
               </div>
 
-              <div className="log-controls" style={{ flexWrap: 'wrap', marginBottom: 'var(--space-4)' }}>
-                <span className="hint">자동 추천</span>
-                {[
-                  ['artist', '현재 곡 기반'],
-                  ['kpop', 'K-Pop'],
-                  ['rnb', 'R&B'],
-                  ['lofi', 'Lofi'],
-                  ['off', '끄기'],
-                ].map(([genre, label]) => (
-                  <button key={genre} className="btn btn-ghost" disabled={busy} onClick={() => setAutoplayMode(genre)}>{label}</button>
-                ))}
-              </div>
+              {editable && (
+                <div className="log-controls" style={{ flexWrap: 'wrap', marginBottom: 'var(--space-4)' }}>
+                  <span className="hint">자동 추천</span>
+                  {[
+                    ['artist', '현재 곡 기반'],
+                    ['kpop', 'K-Pop'],
+                    ['rnb', 'R&B'],
+                    ['lofi', 'Lofi'],
+                    ['off', '끄기'],
+                  ].map(([genre, label]) => (
+                    <button key={genre} className="btn btn-ghost" disabled={busy} onClick={() => setAutoplayMode(genre)}>{label}</button>
+                  ))}
+                </div>
+              )}
 
               <div className="hint" role="status" style={{ minHeight: 22, marginBottom: 'var(--space-4)' }}>{playlistStatus}</div>
 
@@ -257,8 +311,8 @@ export default function Music({ editable = false }: { editable?: boolean }) {
                       <TableHead style={{ width: 72 }}>Image</TableHead>
                       <TableHead>Track</TableHead>
                       <TableHead style={{ width: 90 }}>Duration</TableHead>
-                      <TableHead style={{ width: 120 }}>Requested</TableHead>
-                      <TableHead style={{ width: 180 }}>Actions</TableHead>
+                      {editable && <TableHead style={{ width: 120 }}>Requested</TableHead>}
+                      {editable && <TableHead style={{ width: 180 }}>Actions</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -270,14 +324,16 @@ export default function Music({ editable = false }: { editable?: boolean }) {
                           <a href={track.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-primary)', fontWeight: 600, textDecoration: 'none' }}>{track.title}</a>
                         </TableCell>
                         <TableCell className="mono">{track.duration}</TableCell>
-                        <TableCell>{track.requestedBy}</TableCell>
-                        <TableCell>
-                          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                            <button className="btn btn-ghost" disabled={busy || index <= 1} onClick={() => moveQueuedTrack(index, index - 1)}>위</button>
-                            <button className="btn btn-ghost" disabled={busy || index === 0 || index >= queueDetail.tracks.length - 1} onClick={() => moveQueuedTrack(index, index + 1)}>아래</button>
-                            <button className="btn btn-ghost" disabled={busy || index === 0} onClick={() => removeQueuedTrack(index)}>삭제</button>
-                          </div>
-                        </TableCell>
+                        {editable && <TableCell>{track.requestedBy}</TableCell>}
+                        {editable && (
+                          <TableCell>
+                            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+                              <button className="btn btn-ghost" disabled={busy || index <= 1} onClick={() => moveQueuedTrack(index, index - 1)}>위</button>
+                              <button className="btn btn-ghost" disabled={busy || index === 0 || index >= queueDetail.tracks.length - 1} onClick={() => moveQueuedTrack(index, index + 1)}>아래</button>
+                              <button className="btn btn-ghost" disabled={busy || index === 0} onClick={() => removeQueuedTrack(index)}>삭제</button>
+                            </div>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>

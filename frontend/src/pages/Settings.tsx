@@ -21,6 +21,8 @@ export default function Settings() {
   const [provider, setProvider] = useState('codex')
   const [model, setModel] = useState('codex-cli-default')
   const [imageRecognition, setImageRecognition] = useState(true)
+  const [publicMusicAdd, setPublicMusicAdd] = useState(true)
+  const [savingPublicMusicAdd, setSavingPublicMusicAdd] = useState(false)
   const [apiKeys, setApiKeys] = useState<Record<string, string>>({})
   const [editingKeys, setEditingKeys] = useState<Record<string, string>>({})
 
@@ -29,6 +31,7 @@ export default function Settings() {
       setProvider(d.aiProvider || 'codex')
       setModel(d.model || 'codex-cli-default')
       setImageRecognition(d.imageRecognition ?? true)
+      setPublicMusicAdd(d.publicMusicAdd ?? true)
     }).catch(() => toast.error('설정 로드 실패'))
     fetch('/api/admin/keys').then(r => r.json()).then(setApiKeys).catch(() => {})
   }, [])
@@ -41,6 +44,26 @@ export default function Settings() {
     })
     if (res.ok) toast.success('AI 설정 저장 완료')
     else toast.error('저장 실패')
+  }
+
+  // 스위치는 누르는 즉시 저장한다. 실패하면 원래 값으로 되돌린다
+  const togglePublicMusicAdd = async (next: boolean) => {
+    setPublicMusicAdd(next)
+    setSavingPublicMusicAdd(true)
+    try {
+      const res = await fetch('/api/admin/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ publicMusicAdd: next }),
+      })
+      if (!res.ok) throw new Error()
+      toast.success(next ? '공개 화면 곡 추가를 켰습니다' : '공개 화면 곡 추가를 껐습니다')
+    } catch {
+      setPublicMusicAdd(!next)
+      toast.error('저장 실패')
+    } finally {
+      setSavingPublicMusicAdd(false)
+    }
   }
 
   const saveKeys = async () => {
@@ -89,6 +112,25 @@ export default function Settings() {
           <input type="checkbox" checked={imageRecognition} onChange={e => setImageRecognition(e.target.checked)} />
           멘션에 첨부된 이미지 인식
         </label>
+      </div>
+
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title">Public Music</span>
+          <span className={`panel-badge${publicMusicAdd ? ' green' : ''}`}>{publicMusicAdd ? 'ON' : 'OFF'}</span>
+        </div>
+        <label className="switch-row">
+          <span className="switch-label">공개 화면에서 곡 추가 허용</span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={publicMusicAdd}
+            disabled={savingPublicMusicAdd}
+            onChange={e => togglePublicMusicAdd(e.target.checked)}
+          />
+        </label>
+        <p className="form-hint">켜면 로그인 없이 /music 에서 지금 대기열을 보고 곡을 추가할 수 있습니다 (IP 별 1분 5번). 순서 변경·삭제·자동 추천은 관리자 화면에서만 할 수 있습니다.</p>
       </div>
 
       <div className="panel">

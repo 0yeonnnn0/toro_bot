@@ -26,6 +26,21 @@ SQLite DB는 `./data:/app/data` 볼륨에 저장된다. Compose 파일은 `DATAB
 
 NAS 기본 공개 URL은 `https://bot.yeonnnn.xyz`다.
 
+## 공개 음악 곡 추가
+
+공개 화면 `/music` 에서 로그인 없이 현재 대기열에 곡을 추가할 수 있다. 관리자 `/admin/settings` 의 "공개 화면에서 곡 추가 허용" 스위치로 켜고 끄며, 처음 값은 켜짐이다(`data/state.json` 의 `config.publicMusicAdd`, 키가 없으면 켜짐). 끄면 공개 대기열 API 는 403 이고 화면은 기록·통계만 보여 준다. 순서 변경·삭제·자동 재생은 관리자 API(`/api/admin/music/...`)에만 있다.
+
+새 공개 API:
+
+- `GET /api/music-queues/settings` — `{ publicAdd }`
+- `GET /api/music-queues`, `GET /api/music-queues/:guildId` — 현재 대기열 (요청자 정보 없음)
+- `POST /api/music-queues/:guildId/tracks` — `{ query }` 로 곡 추가. IP 별 1분 5번(초과 시 429), 검색어 200자까지
+
+운영 주의:
+
+- 속도 제한은 메모리에 있어 컨테이너가 다시 뜨면 초기화된다. IP 는 `CF-Connecting-IP` 헤더를 먼저 쓰고 없으면 접속 IP 를 쓴다. 이 헤더는 누구나 보낼 수 있으므로, 원 서버 포트가 Cloudflare 를 거치지 않고 바깥에 열려 있으면 헤더를 바꿔 제한을 피할 수 있다. 원 서버는 Cloudflare(터널)로만 열어 둔다.
+- 배포 뒤 Cloudflare Access(또는 WAF 규칙)가 새 경로 `/api/music-queues*` 를 막고 있지 않은지 확인한다. 로그인하지 않은 브라우저(시크릿 창)로 `/music` 을 열어 Playlist 탭이 보이는지, `https://<공개 주소>/api/music-queues/settings` 가 Access 로그인 화면이 아니라 JSON 을 돌려주는지 본다. 반대로 `/api/admin/*` 를 Access 로 막아 두었다면 그 규칙은 그대로 둔다.
+
 ## Discord 권한과 멘션 맥락
 
 TORO는 일반 대화에 자동으로 끼어들지 않고, `@TORO` 멘션 또는 명령어에 응답한다. 멘션 답변 시 현재 채널/스레드의 최근 2시간 메시지를 우선 사용하며, 2시간 안의 메시지가 50개 미만이면 최근 50개까지 거슬러 올라간다.
