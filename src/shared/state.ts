@@ -41,6 +41,8 @@ export interface Config {
   model: string;
   // 이미지 인식
   imageRecognition: boolean;
+  // 공개 음악 화면(/music)에서 로그인 없이 대기열에 곡 추가 허용
+  publicMusicAdd: boolean;
   // API 키 (웹에서 관리, .env fallback)
   googleApiKey?: string;
   openaiApiKey?: string;
@@ -87,6 +89,8 @@ export const state: State = {
     aiProvider: resolvedAiProvider,
     model: resolvedModel,
     imageRecognition: saved?.config?.imageRecognition ?? true,
+    // 옛 state.json 에는 키가 없다 → 켜짐
+    publicMusicAdd: saved?.config?.publicMusicAdd ?? true,
     googleApiKey: saved?.config?.googleApiKey ?? (process.env.GOOGLE_API_KEY || ""),
     openaiApiKey: saved?.config?.openaiApiKey ?? (process.env.OPENAI_API_KEY || ""),
     anthropicApiKey: saved?.config?.anthropicApiKey ?? (process.env.ANTHROPIC_API_KEY || ""),

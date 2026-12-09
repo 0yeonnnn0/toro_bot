@@ -5,11 +5,16 @@ import { limitRooms, lookupMember } from "../../games/registry";
 import { prismaWebSessionStore } from "../web-session-store";
 import { createDevGameRouter, devGameEnabled, devMemberLookup } from "./dev-game";
 import { createGameRouter } from "./game";
+import { createPublicMusicRouter } from "./public-music";
 import { createWebAuthRouter } from "./web-auth";
 
 // 공개 API — 관리자 로그인 없이 열리는 /api 경로는 여기 적힌 것뿐이다.
 // 새 공개 경로는 이 라우터에 명시적으로 추가한다.
 //   GET  /music-logs, /music-logs/stats       음악 기록 (요청자 정보 없음)
+//   GET  /music-queues/settings                공개 곡 추가가 켜져 있는지 ({ publicAdd })
+//   GET  /music-queues, /music-queues/:guildId 활성 대기열 보기 (요청자 정보 없음, 공개 추가가 꺼지면 403)
+//   POST /music-queues/:guildId/tracks         곡 추가 (공개 추가가 꺼지면 403, IP 별 1분 5회)
+//                                              순서 변경·삭제·자동 재생은 공개하지 않는다 (/api/admin/music 만)
 //   GET  /auth/discord, /auth/discord/callback 디스코드 로그인 (identify 만)
 //   GET  /auth/session                         로그인한 사용자 (없으면 401)
 //   POST /auth/logout                          로그아웃 (같은 출처만)
@@ -29,6 +34,8 @@ router.get("/music-logs", (req: Request, res: Response) => {
 router.get("/music-logs/stats", (_req: Request, res: Response) => {
   res.json(getMusicStats());
 });
+
+router.use(createPublicMusicRouter());
 
 router.use(createWebAuthRouter());
 

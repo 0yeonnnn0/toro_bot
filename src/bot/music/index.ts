@@ -14,8 +14,6 @@ export {
   getActiveMusicQueues,
   setAutoplay,
   getAutoplay,
-  setVolume,
-  getVolume,
   triggerAutoplayNow,
   isPaused,
 } from "./player";

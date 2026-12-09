@@ -39,6 +39,13 @@ router.put("/config", (req: Request, res: Response) => {
     state.config.imageRecognition = !!req.body.imageRecognition;
   }
 
+  if (req.body.publicMusicAdd !== undefined) {
+    if (typeof req.body.publicMusicAdd !== "boolean") {
+      return res.status(400).json({ error: "publicMusicAdd는 true/false여야 합니다" });
+    }
+    state.config.publicMusicAdd = req.body.publicMusicAdd;
+  }
+
   res.json(safeConfig());
 });
 

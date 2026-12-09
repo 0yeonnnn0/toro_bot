@@ -1,8 +1,8 @@
-import { spawn } from "child_process";
 import type { Track, GuildQueue } from "./player";
 import { queues, playNext, disconnect } from "./player";
 import { normTitle, parseArtist, extractVideoId, parseDurationStr, formatDuration, MAX_DURATION_SEC, LEAVE_TIMEOUT, youtubeThumbnailUrl, trackThumbnailUrl } from "./utils";
 import { ytdlpSearch } from "./search";
+import { spawnYtdlp } from "./ytdlp";
 
 const AUTOPLAY_QUEUE_COUNT = 3;
 
@@ -19,7 +19,7 @@ export async function autoplayNext(guildId: string, lastTrack: Track): Promise<v
       if (videoId) {
         const mixUrl = `https://www.youtube.com/watch?v=${videoId}&list=RD${videoId}`;
         const mixData = await new Promise<string>((resolve, reject) => {
-          const proc = spawn("yt-dlp", [
+          const proc = spawnYtdlp([
             "--flat-playlist", "--print", "%(title)s\t%(id)s\t%(duration_string)s",
             "--playlist-start", "2", "--playlist-end", "15",
             "--no-warnings", "--quiet",

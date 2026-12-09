@@ -26,10 +26,25 @@ interface Access {
   member: MemberProfile;
 }
 
-type ActionName = "sit" | "leave" | "start" | "end" | "reveal" | "call" | "raise" | "fold" | "hit" | "stay";
+type ActionName =
+  | "join"
+  | "ready"
+  | "leave"
+  | "start"
+  | "end"
+  | "reveal"
+  | "call"
+  | "raise"
+  | "fold"
+  | "hit"
+  | "stay";
+
+/** 방 관리 행동 (게임 행동이 아닌 것) */
+type RoomActionName = "join" | "ready" | "leave" | "start" | "end";
 
 const ACTION_NAMES: ReadonlySet<string> = new Set<ActionName>([
-  "sit",
+  "join",
+  "ready",
   "leave",
   "start",
   "end",
@@ -53,15 +68,27 @@ function roomCode(req: Request): string {
   return String(req.params.code ?? "").toUpperCase();
 }
 
+function bodyField(req: Request, key: string): unknown {
+  const body: unknown = req.body;
+  return typeof body === "object" && body !== null ? (body as Record<string, unknown>)[key] : undefined;
+}
+
 /** 본문의 정수 필드. 정수가 아니면(문자열·소수·null·없음) InvalidBodyError. */
 function integerField(req: Request, key: string): number {
-  const body: unknown = req.body;
-  const value = typeof body === "object" && body !== null ? (body as Record<string, unknown>)[key] : undefined;
+  const value = bodyField(req, key);
   if (typeof value !== "number" || !Number.isInteger(value)) throw new InvalidBodyError();
   return value;
 }
 
-function toPlayerAction(name: Exclude<ActionName, "sit" | "leave" | "start" | "end">, req: Request): PlayerAction {
+/** 본문의 true/false 필드. 없으면 fallback(없으면 필수), 참·거짓이 아니면(문자열·숫자·null) InvalidBodyError. */
+function booleanField(req: Request, key: string, fallback?: boolean): boolean {
+  const value = bodyField(req, key);
+  if (value === undefined && fallback !== undefined) return fallback;
+  if (typeof value !== "boolean") throw new InvalidBodyError();
+  return value;
+}
+
+function toPlayerAction(name: Exclude<ActionName, RoomActionName>, req: Request): PlayerAction {
   switch (name) {
     case "reveal":
       return { type: "reveal", cardIndex: integerField(req, "cardIndex") };
@@ -79,8 +106,11 @@ function toPlayerAction(name: Exclude<ActionName, "sit" | "leave" | "start" | "e
 function applyNamedAction(rooms: RoomManager, access: Access, name: ActionName, req: Request): Room {
   const { room, userId, member } = access;
   switch (name) {
-    case "sit":
-      return rooms.sit(room.code, member);
+    case "join":
+      // { auto: true } = 방 화면이 열릴 때 브라우저가 대신 부르는 자동 참가 (스스로 나간 사람은 다시 앉히지 않는다)
+      return rooms.join(room.code, member, { auto: booleanField(req, "auto", false) });
+    case "ready":
+      return rooms.setReady(room.code, userId, booleanField(req, "ready"));
     case "leave":
       return rooms.leave(room.code, userId);
     case "start":

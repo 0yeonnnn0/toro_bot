@@ -54,14 +54,15 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 
 ### 슬래시 명령 (`src/bot/commands/`)
 
-- `definitions.ts` — 명령 17개 정의. `index.ts` 가 길드마다 등록(전역 명령은 비움)하고 분기한다
+- `definitions.ts` — 명령 16개 정의. `index.ts` 가 길드마다 등록(전역 명령은 비움)하고 분기한다
 - `settings.ts`(`/help`·`/status`), `chat.ts`(`/summary`), `media.ts`(`/draw`), `mute.ts`(`/mute`·`/mutestatus`, 메모리), `contest.ts`(`/공모전`), `game.ts`(`/게임`)
 - `music.ts`·`music-ui.ts` — 음악 명령, 검색 선택 버튼, 재생 컨트롤러
 
 ### 음악 (`src/bot/music/`)
 
-- `player.ts` — 서버별 대기열·재생·이전 곡·볼륨·자동 재생, 재생 기록 저장(`dashboard/music-logs.ts`)
-- `search.ts`·`autoplay.ts`·`stream.ts` — yt-dlp 검색·추천, 임시 파일 다운로드 후 FFmpeg 로 PCM 스트림
+- `player.ts` — 서버별 대기열·재생·이전 곡·자동 재생(볼륨 조절 없음, 원본 음량), 재생 기록 저장(`dashboard/music-logs.ts`)
+- `search.ts`·`autoplay.ts`·`stream.ts` — yt-dlp 검색(검색어 결과 10분 메모리 캐시)·추천, 임시 파일 다운로드. WebM/Opus 는 디코딩 없이 그대로 넘기고(`StreamType.WebmOpus`), 그 밖은 FFmpeg(libopus)로 Ogg/Opus 로 바꿔 넘긴다. JS Opus 인코더는 쓰지 않는다
+- `ytdlp.ts` — yt-dlp 는 반드시 `spawnYtdlp` 로 띄운다. 공통 인자 `--js-runtimes node:<process.execPath>` 로 유튜브 JS 챌린지를 node 로 푼다(yt-dlp 2025.11.12 이상, node 22 이상 필요)
 
 ### 공모전 (`src/contest/`)
 
@@ -69,7 +70,7 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 
 ### 웹 카드 게임 (`src/games/`)
 
-- `rooms.ts` — 방·자리·타이머·접속 관리 (메모리, 재시작하면 사라짐). `registry.ts` 가 한계선 방 관리자를 하나 둔다
+- `rooms.ts` — 방·자리·준비·타이머·접속 관리 (메모리, 재시작하면 사라짐). 대기실은 화면을 열면 자동 참가(`join` auto, 스스로 나간 사람은 다시 앉히지 않음), 방장 밖 전원 준비 시 시작. `registry.ts` 가 한계선 방 관리자를 하나 둔다
 - `limit/engine.ts`·`limit/view.ts`·`limit/config.ts` — 한계선 규칙, 사람별로 보이는 상태, 설정값
 - `membership.ts` — 방을 만든 서버의 멤버인지 봇으로 확인
 - `announcer.ts` — 채널 안내 메시지 갱신, 판이 끝나면 순위 게시
@@ -77,13 +78,14 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 ### 웹 서버 (`src/dashboard/`)
 
 - `server.ts` — `/healthz`, 공개 `/api`, 관리자 `/api/admin`(비밀번호 로그인, 메모리 세션 쿠키 `sid`), 정적 화면
-- `routes/public.ts` — 공개 경로 목록이 여기 적혀 있다: 음악 기록, Discord 로그인(`web-auth.ts`), 게임 API(`game.ts`, SSE). 개발용 `dev-game.ts` 는 `NODE_ENV=development` + `GAME_DEV_AUTH=1` 일 때만
+- `routes/public.ts` — 공개 경로 목록이 여기 적혀 있다: 음악 기록, 공개 음악 대기열(`public-music.ts`), Discord 로그인(`web-auth.ts`), 게임 API(`game.ts`, SSE). 개발용 `dev-game.ts` 는 `NODE_ENV=development` + `GAME_DEV_AUTH=1` 일 때만
+- `routes/public-music.ts` — 로그인 없는 대기열 보기·곡 추가만(`/api/music-queues…`). 설정 `publicMusicAdd`(기본 켜짐)가 꺼지면 403. 곡 추가는 IP 별 메모리 속도 제한(1분 5번, `CF-Connecting-IP` 우선), 검색어 200자, 요청자 `"Web"`. 응답 트랙은 `title·url·duration·thumbnail` 만 내보낸다(요청자 비노출). 순서 변경·삭제·자동 재생은 관리자 `music-control.ts` 에만 둔다
 - `routes/api.ts` — 관리자: `status.ts`(상태·설정·키), `logs.ts`(요청 로그), `music-control.ts`(대기열 편집)
 - `discord-oauth.ts`·`web-session-store.ts` — Discord OAuth2(`identify`)와 DB 세션(`WebSession`, 7일)
 
 ### 공통
 
-- `src/shared/state.ts` — 설정(`aiProvider`·`model`·`imageRecognition`·API 키·대시보드 비밀번호), 집계 통계, 이벤트·오류를 `data/state.json` 에 30초마다 저장. SIGTERM/SIGINT 때도 저장
+- `src/shared/state.ts` — 설정(`aiProvider`·`model`·`imageRecognition`·`publicMusicAdd`·API 키·대시보드 비밀번호. 옛 `state.json` 에 `publicMusicAdd` 가 없으면 켜짐), 집계 통계, 이벤트·오류를 `data/state.json` 에 30초마다 저장. SIGTERM/SIGINT 때도 저장
 - `src/shared/log-store.ts` — 비식별 요청 로그를 `data/logs/<날짜>.json` 에 저장
 - `src/shared/ai-defaults.ts` — provider 별 기본 모델, 옛 기본값 이전
 - `src/db/client.ts` — Prisma 클라이언트 (SQLite)
@@ -91,7 +93,8 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 ### Frontend (`frontend/src/`)
 
 - `App.tsx` — 라우터: 공개 `/music`, `/game/limit/:code` + 로그인 필요한 `/admin`, `/admin/logs`, `/admin/settings`, `/admin/music`
-- `pages/Music.tsx` — 공개는 재생 기록·통계, 관리자(`editable`)는 대기열 편집까지
+- `pages/Music.tsx` — 공개는 재생 기록·통계 + 공개 곡 추가가 켜져 있으면 대기열 보기·곡 추가(`/api/music-queues`), 관리자(`editable`)는 대기열 편집까지(`/api/admin/music`)
+- `pages/Settings.tsx` — 모델·이미지 인식·"공개 화면에서 곡 추가 허용" 스위치(누르면 바로 저장)·API 키
 - `pages/game/` — 한계선 웹 테이블 (상태 GET + SSE, 오류가 이어지면 폴링)
 - `pages/Dashboard.tsx`·`Logs.tsx`·`Settings.tsx`·`Login.tsx`, `components/Nav.tsx`
 - `style.css` — 관리자·음악 화면 디자인 (light/dark, `next-themes` class 방식). 게임 화면은 `pages/game/limit.css`
@@ -101,8 +104,8 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 
 - `.env` — 비밀값과 설정 (커밋 금지). 템플릿은 `.env.example`
 - `data/` — `state.json`, `logs/`, `music-logs.json`, SQLite DB. git 과 Docker 빌드에서 제외
-- `prisma/schema.prisma` — 쓰는 모델: `Contest*`, `WebSession`. 옛 모델 `Team`·`TeamMember`·`ActiveTeamSelection`·`TeamInvite`·`Conversation`·`ConversationMessage`·`Memo`·`TeamCalendarConnection`, enum `TeamRole` 은 스키마에 남아 있고 코드는 쓰지 않는다. NAS 백업 후 테이블을 지우는 마이그레이션으로 삭제 예정
-- `Dockerfile` — frontend 빌드 → backend 빌드 → 운영 이미지(ffmpeg, yt-dlp, Codex CLI 포함). 시작할 때 `prisma migrate deploy`
+- `prisma/schema.prisma` — 모델: `Contest*`, `WebSession`. 옛 모델 `Team`·`TeamMember`·`ActiveTeamSelection`·`TeamInvite`·`Conversation`·`ConversationMessage`·`Memo`·`TeamCalendarConnection`, enum `TeamRole` 은 2026-12-09 마이그레이션(`20261209150547_drop_legacy_team_tables`)으로 삭제했다(배포 시 자동 적용, 되돌릴 수 없음)
+- `Dockerfile` — frontend 빌드 → backend 빌드 → 운영 이미지(ffmpeg, yt-dlp, Codex CLI 포함). 시작할 때 `prisma migrate deploy`. yt-dlp 는 풀이 스크립트(`yt-dlp-ejs`)가 들어 있는 `yt-dlp[default]` 로 설치하고, 빌드 끝에서 node 런타임과 `yt-dlp-ejs` 인식을 확인한다. 설치 줄은 `YTDLP_REFRESH` build-arg 에 묶여 있고, `deploy.yml` 이 main push·매주 월요일 03:00 UTC·수동 실행 때 실행 ID 를 넘겨 최신 yt-dlp 를 받는다
 
 ## Coding guidelines
 

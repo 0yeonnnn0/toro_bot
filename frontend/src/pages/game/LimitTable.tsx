@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import ConfirmDialog from './ConfirmDialog'
 import GameScreen from './GameBoard'
-import { errorMessage, loginErrorMessage, outcomeMessage } from './labels'
+import { MAX_PLAYERS, errorMessage, loginErrorMessage, outcomeMessage } from './labels'
 import Lobby from './Lobby'
 import type { MemberProfile, RoomView } from './types'
 import { useCountdown } from './useCountdown'
@@ -100,6 +100,21 @@ function RoomScreen({ code }: { code: string }) {
     },
     [send],
   )
+
+  // 방 화면에 들어오면 = 참가. 처음 받은 상태가 대기실이고 빈 자리가 있으면 한 번 자동 참가한다.
+  // 한 화면에서 한 번만 시도한다: 자리가 다 찼거나(동시에 들어와 자리를 놓친 경우 포함) 뒤에 스스로 나갔으면
+  // [참가하기]로만 들어간다. 스스로 나간 뒤 새로고침한 화면의 자동 참가는 서버가 무시한다.
+  // 실패(자리 놓침 등)는 알리지 않는다: 화면에 [참가하기]·관전 안내가 그대로 남는다.
+  const autoJoinTried = useRef(false)
+  useEffect(() => {
+    if (room === null || autoJoinTried.current) return
+    autoJoinTried.current = true
+    if (room.status !== 'lobby' || room.me.seated || room.seats.length >= MAX_PLAYERS || inFlight.current) return
+    inFlight.current = true
+    void send('join', { auto: true }).finally(() => {
+      inFlight.current = false
+    })
+  }, [room, send])
 
   const onAction = useCallback(
     (action: string, body?: object) => {

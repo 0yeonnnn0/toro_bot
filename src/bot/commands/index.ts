@@ -12,7 +12,7 @@ import { handleContestCommand } from "./contest";
 import { handleGameCommand } from "./game";
 import {
   handlePlay, handleSkip, handleStop, handlePause,
-  handleQueueCmd, handleNowPlaying, handleVolume,
+  handleQueueCmd, handleNowPlaying,
   handleAutoplay, handleRemove,
 } from "./music";
 
@@ -94,9 +94,6 @@ export async function handleInteraction(interaction: ChatInputCommandInteraction
       break;
     case "remove":
       await handleRemove(interaction);
-      break;
-    case "volume":
-      await handleVolume(interaction);
       break;
     case "autoplay":
       await handleAutoplay(interaction);

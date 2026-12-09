@@ -89,13 +89,6 @@ export const commands = [
     .setDescription("현재 재생 중인 곡"),
 
   new SlashCommandBuilder()
-    .setName("volume")
-    .setDescription("볼륨 조절 (0~100)")
-    .addIntegerOption(opt =>
-      opt.setName("level").setDescription("볼륨 (0~100, 기본 30 · 비우면 현재 볼륨)").setMinValue(0).setMaxValue(100)
-    ),
-
-  new SlashCommandBuilder()
     .setName("autoplay")
     .setDescription("자동 추천 재생 (장르 지정 가능)")
     .addStringOption(opt =>

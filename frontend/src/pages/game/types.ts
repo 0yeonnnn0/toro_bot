@@ -122,6 +122,11 @@ export interface MemberProfile {
 }
 
 /** src/games/rooms.ts */
+/** 자리 하나: 프로필 + 대기실 준비 여부 (방장은 준비하지 않으므로 늘 false) */
+export interface RoomSeat extends MemberProfile {
+  ready: boolean
+}
+
 export type RoomStatus = 'lobby' | 'playing' | 'finished' | 'aborted' | 'closed'
 
 export type RoomOutcome =
@@ -134,7 +139,7 @@ export interface RoomView {
   code: string
   status: RoomStatus
   hostId: string
-  seats: MemberProfile[]
+  seats: RoomSeat[]
   deadline: number | null
   outcome: RoomOutcome | null
   me: { userId: string; isHost: boolean; seated: boolean }

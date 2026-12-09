@@ -125,6 +125,6 @@ export async function handleGameCommand(
     addError("game_announcer", `방 ${room.code}: 안내 메시지 id를 받지 못했다`);
     return;
   }
-  // 응답을 기다리는 사이 누가 앉았을 수 있으므로, setAnnouncement가 "change"를 내 안내를 지금 상태로 다시 그리게 한다
+  // 응답을 기다리는 사이 누가 참가했을 수 있으므로, setAnnouncement가 "change"를 내 안내를 지금 상태로 다시 그리게 한다
   rooms.setAnnouncement(room.code, messageId);
 }

@@ -70,14 +70,14 @@ function statusNote(room: Room): string {
   const outcome: RoomOutcome | null = room.outcome;
   switch (room.status) {
     case "lobby":
-      return `링크를 열고 자리에 앉아줘냥. ${LIMIT_CONFIG.minPlayers}~${LIMIT_CONFIG.maxPlayers}명이 모이면 방장이 시작할 수 있어.`;
+      return `링크를 열면 바로 참가된다냥. ${LIMIT_CONFIG.minPlayers}~${LIMIT_CONFIG.maxPlayers}명이 모이고 모두 준비하면 방장이 시작할 수 있어. 자리가 다 차면 관전해줘.`;
     case "playing":
       return "판이 진행 중이다냥. 링크로 들어오면 관전할 수 있어.";
     case "finished":
       return "판이 끝났다냥. 순위는 아래에 올릴게.";
     case "closed":
       return outcome?.kind === "closed" && outcome.reason === "host_left"
-        ? "방장이 나가고 앉은 사람이 없어서 방을 닫았다냥."
+        ? "방장이 나가고 남은 참가자가 없어서 방을 닫았다냥."
         : "아무도 없어서 방을 닫았다냥.";
     case "aborted":
       if (hostClosedLobby(room)) return "방장이 방을 닫았다냥.";

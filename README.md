@@ -31,12 +31,13 @@
 - `/play` — YouTube 검색 또는 URL 재생 (검색 결과는 버튼으로 고름)
 - `/skip`, `/stop`, `/pause` — 재생 제어. 재생 컨트롤러 버튼(이전·일시정지·정지·다음)도 있다.
 - `/queue`, `/remove`, `/nowplaying` — 대기열 관리
-- `/volume` — 볼륨 조절
+- 음량은 원본 그대로 나간다(볼륨 명령 없음). 각자 Discord 에서 봇 사용자 음량을 조절한다.
 - `/autoplay` — 장르·아티스트 기반 추천 자동 재생
-- `/music` — 공개 웹 화면. 재생 기록과 통계만 보여 준다.
+- `/music` — 공개 웹 화면. 재생 기록과 통계를 보여 준다. 공개 곡 추가가 켜져 있으면 로그인 없이 서버별 현재 대기열을 보고 검색어·YouTube URL로 곡을 추가할 수 있다 (IP 별 1분 5번, 검색어 200자까지). 웹에서 추가한 곡의 요청자는 `Web` 으로만 표시된다.
 - `/admin/music` — 관리자 웹 화면. 서버별 현재 대기열 보기·곡 추가·순서 변경·삭제·자동 재생 설정
+- `/admin/settings` 의 "공개 화면에서 곡 추가 허용" 스위치로 공개 곡 추가를 켜고 끈다. 처음 값은 켜짐이다. 끄면 `/music` 은 예전처럼 기록·통계만 보여 주고 공개 대기열 API 는 403 을 돌려준다. 순서 변경·삭제·자동 재생은 스위치와 관계없이 관리자만 한다.
 
-공개 음악 기록은 곡 정보만 제공하며 Discord 요청자 이름과 사용자 순위는 저장하거나 노출하지 않는다.
+공개 음악 기록과 공개 대기열은 곡 정보만 제공하며 Discord 요청자 이름과 사용자 순위는 저장하거나 노출하지 않는다.
 
 ### 공모전 채널·스레드 알림
 
@@ -50,7 +51,8 @@
 ### 웹 카드 게임 (한계선)
 
 - `/게임 종류:한계선` — 현재 채널·스레드에 한계선 방을 열고 `[참가하기]` 링크가 달린 안내 메시지를 올림
-- 링크(`/game/limit/:code`)를 열면 Discord 로그인(OAuth2, `identify`만) 후 방을 만든 서버의 멤버만 입장, 2~5명이 앉으면 방장이 시작
+- 링크(`/game/limit/:code`)를 열면 Discord 로그인(OAuth2, `identify`만) 후 방을 만든 서버의 멤버만 입장. 대기실을 열면 바로 참가(최대 5명, 여섯째부터는 관전하다 자리가 나면 `[참가하기]`)
+- 방장 말고 모두 `[준비]`를 누르고 참가자가 2명 이상이면 방장이 시작
 - 로그인 세션은 DB(`WebSession`)에 7일 동안 남아 봇이 다시 떠도 유지된다.
 - 한 채널에는 진행 중인 방이 하나뿐이며, 이미 있으면 그 방 링크를 나만 보기로 알려 줌
 - 안내 메시지는 대기 중·진행 중·종료·닫힘·중단됨으로 바뀌고, 끝까지 간 판은 채널에 순위를 올림
@@ -80,17 +82,17 @@
 - 말투 프리셋과 오늘의 NPC
 - `/say` TTS 명령
 
-이 기능들의 코드는 지웠다. 다만 Prisma 스키마에는 옛 테이블(`Team`, `TeamMember`, `ActiveTeamSelection`, `TeamInvite`, `Conversation`, `ConversationMessage`, `Memo`, `TeamCalendarConnection`)과 `TeamRole` enum이 남아 있다. NAS DB를 백업한 뒤 테이블을 지우는 마이그레이션으로 삭제할 예정이다.
+이 기능들의 코드는 지웠다. 이 기능들이 쓰던 옛 테이블(`Team`, `TeamMember`, `ActiveTeamSelection`, `TeamInvite`, `Conversation`, `ConversationMessage`, `Memo`, `TeamCalendarConnection`)과 `TeamRole` enum은 2026-12-09 마이그레이션(`20261209150547_drop_legacy_team_tables`)으로 삭제했다. 배포 때 `prisma migrate deploy`가 자동으로 적용하며, 테이블과 그 안의 데이터는 되돌릴 수 없다. 이전 이미지로 되돌려도 테이블은 다시 생기지 않는다.
 
 시작 시 과거 음악 기록의 요청자 이름은 제거되고, 과거 `userStats`·`keywords` 상태와 옛 설정 키는 다음 상태 저장 때 제외된다. 운영자는 백업 후 `data/chat-logs.json`, `data/vectors/`, 기존 사용자 메모 파일, `data/token-encryption.key`를 삭제한다.
 
-## 슬래시 명령어 (17개)
+## 슬래시 명령어 (16개)
 
 - 대화: `/help`, `/summary`, `/status`, `/mute`, `/mutestatus`
 - 이미지: `/draw`
 - 공모전: `/공모전` (하위 명령 `시작`·`중지`·`상태`)
 - 게임: `/게임 종류:한계선`
-- 음악: `/play`, `/skip`, `/stop`, `/pause`, `/queue`, `/nowplaying`, `/volume`, `/autoplay`, `/remove`
+- 음악: `/play`, `/skip`, `/stop`, `/pause`, `/queue`, `/nowplaying`, `/autoplay`, `/remove`
 
 AI 질문의 기본 진입점은 슬래시 명령이 아니라 `@TORO` 멘션이다. 명령은 봇이 들어간 서버마다 길드 명령으로 등록하고, 전역 명령은 비운다.
 
@@ -101,7 +103,7 @@ AI 질문의 기본 진입점은 슬래시 명령이 아니라 `@TORO` 멘션이
 - Discord: discord.js v14
 - AI: Codex CLI 기본, Google/OpenAI/Anthropic 선택 가능 (실패 시 Gemini로 다시 시도)
 - Music: `@discordjs/voice`, yt-dlp, FFmpeg
-- Deployment: Docker, GitHub Actions, Docker Hub, NAS Watchtower
+- Deployment: Docker, GitHub Actions(main push + 매주 월요일 재빌드로 최신 yt-dlp 반영), Docker Hub, NAS Watchtower
 
 ## Discord 권한
 

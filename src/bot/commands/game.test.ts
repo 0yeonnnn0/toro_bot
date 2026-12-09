@@ -72,7 +72,7 @@ describe("/게임", () => {
     const interaction = command();
     interaction.reply.mockImplementation(async () => {
       const { room } = rooms.create("guild_1", "channel_1", "someone");
-      rooms.sit(room.code, { userId: "u2", displayName: "지영", avatarUrl: null });
+      rooms.join(room.code, { userId: "u2", displayName: "지영", avatarUrl: null });
       return { resource: { message: { id: "message_1" } } };
     });
 
