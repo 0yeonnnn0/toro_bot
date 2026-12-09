@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+  # 매주 월요일 03:00 UTC(한국 12:00)에 다시 빌드해 최신 yt-dlp 를 넣는다
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -24,3 +28,6 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: dusehd1/toro-bot:latest
+          # 실행마다 값이 달라 yt-dlp 설치 줄은 캐시를 쓰지 않는다
+          build-args: |
+            YTDLP_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
