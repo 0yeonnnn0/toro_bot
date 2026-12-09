@@ -31,7 +31,7 @@
 - `/play` — YouTube 검색 또는 URL 재생 (검색 결과는 버튼으로 고름)
 - `/skip`, `/stop`, `/pause` — 재생 제어. 재생 컨트롤러 버튼(이전·일시정지·정지·다음)도 있다.
 - `/queue`, `/remove`, `/nowplaying` — 대기열 관리
-- `/volume` — 볼륨 조절
+- 음량은 원본 그대로 나간다(볼륨 명령 없음). 각자 Discord 에서 봇 사용자 음량을 조절한다.
 - `/autoplay` — 장르·아티스트 기반 추천 자동 재생
 - `/music` — 공개 웹 화면. 재생 기록과 통계를 보여 준다. 공개 곡 추가가 켜져 있으면 로그인 없이 서버별 현재 대기열을 보고 검색어·YouTube URL로 곡을 추가할 수 있다 (IP 별 1분 5번, 검색어 200자까지). 웹에서 추가한 곡의 요청자는 `Web` 으로만 표시된다.
 - `/admin/music` — 관리자 웹 화면. 서버별 현재 대기열 보기·곡 추가·순서 변경·삭제·자동 재생 설정
@@ -86,13 +86,13 @@
 
 시작 시 과거 음악 기록의 요청자 이름은 제거되고, 과거 `userStats`·`keywords` 상태와 옛 설정 키는 다음 상태 저장 때 제외된다. 운영자는 백업 후 `data/chat-logs.json`, `data/vectors/`, 기존 사용자 메모 파일, `data/token-encryption.key`를 삭제한다.
 
-## 슬래시 명령어 (17개)
+## 슬래시 명령어 (16개)
 
 - 대화: `/help`, `/summary`, `/status`, `/mute`, `/mutestatus`
 - 이미지: `/draw`
 - 공모전: `/공모전` (하위 명령 `시작`·`중지`·`상태`)
 - 게임: `/게임 종류:한계선`
-- 음악: `/play`, `/skip`, `/stop`, `/pause`, `/queue`, `/nowplaying`, `/volume`, `/autoplay`, `/remove`
+- 음악: `/play`, `/skip`, `/stop`, `/pause`, `/queue`, `/nowplaying`, `/autoplay`, `/remove`
 
 AI 질문의 기본 진입점은 슬래시 명령이 아니라 `@TORO` 멘션이다. 명령은 봇이 들어간 서버마다 길드 명령으로 등록하고, 전역 명령은 비운다.
 
@@ -103,7 +103,7 @@ AI 질문의 기본 진입점은 슬래시 명령이 아니라 `@TORO` 멘션이
 - Discord: discord.js v14
 - AI: Codex CLI 기본, Google/OpenAI/Anthropic 선택 가능 (실패 시 Gemini로 다시 시도)
 - Music: `@discordjs/voice`, yt-dlp, FFmpeg
-- Deployment: Docker, GitHub Actions, Docker Hub, NAS Watchtower
+- Deployment: Docker, GitHub Actions(main push + 매주 월요일 재빌드로 최신 yt-dlp 반영), Docker Hub, NAS Watchtower
 
 ## Discord 권한
 

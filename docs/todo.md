@@ -28,6 +28,14 @@
 
 ### 고칠 후보 (위에서부터 시도)
 
+> **결과 (2026-12-09):** 3번을 했다. 위 "지금 구조"는 바꾸기 전 기록이다.
+> - WebM/Opus 는 `fs.createReadStream` → `createAudioResource(..., { inputType: StreamType.WebmOpus })` 로 디코딩·인코딩 없이 그대로 넘긴다.
+> - Opus 가 아니면(m4a/aac 등) ffmpeg `-c:a libopus -b:a 128k -ar 48000 -ac 2 -f ogg` → `StreamType.OggOpus`. 이 경우도 JS 인코더를 쓰지 않는다.
+> - 실제 형식은 yt-dlp `-o <id>.%(ext)s` + `--print after_move:%(filepath)s\t%(acodec)s\t%(ext)s` 로 받는다(확장자 고정 안 함).
+> - `/volume` 과 볼륨 기능(`inlineVolume`, 기본 30%)을 지웠다. 소리는 원본 음량이고, 각자 Discord 에서 봇 음량을 조절한다. 원래 30%로 듣던 사람에게는 처음에 소리가 커진다.
+> - 로컬 확인: 19초 유튜브 영상 하나를 받아 WebmOpus 리소스에서 Opus 패킷 949개(20ms, 약 19초)를 읽었다. 파이프라인은 `webm/opus demuxer` 하나뿐이고 인코더·볼륨 변환이 없다. 실제 음성 채널 재생은 아래 확인 방법대로 아직 해야 한다.
+> - 그래서 1·2번은 하지 않았다. `opusscript` 는 이제 음악 재생 경로에서 쓰이지 않지만 의존성은 남겨 뒀다.
+
 1. **네이티브 Opus 인코더 `@discordjs/opus` 추가**
    - `prism-media` 가 먼저 고르는 인코더라서 코드는 바꿀 필요가 없다.
    - **주의:** Docker 이미지가 `node:22-alpine`(musl)이다. 미리 빌드된 바이너리가 없으면 `make g++` 로 컴파일해야 한다.
@@ -36,13 +44,21 @@
 2. **ffmpeg 가 바로 Opus 로 내보내기** (`-c:a libopus -f ogg` + `StreamType.OggOpus`)
    - JS 쪽 인코딩이 아예 없어진다.
    - 대신 `inlineVolume` 을 쓸 수 없다. `/volume`(기본 30%)을 ffmpeg 필터로 옮기거나, 바꿀 때 스트림을 다시 만드는 방법이 필요하다.
+   - → Opus 가 아닌 원본에만 이 방식을 쓴다(위 결과).
 3. `yt-dlp` 가 이미 `bestaudio[acodec=opus]` 를 받는다. 그러니 볼륨을 고정하면 재인코딩 없이 그대로 넘기는 방법도 있다(`StreamType.WebmOpus`).
+   - → **했다** (위 결과).
 
 ### 확인 방법 (바꾼 뒤 반드시)
 
 - [ ] 테스트 봇이나 NAS 배포본으로 음성 채널에서 `/play` → 10분 이상 재생하며 끊김을 확인한다.
-- [ ] `/volume` 조절, `/pause`·`/skip`·자동 재생이 그대로 되는지 확인한다.
+- [ ] `/pause`·`/skip`·이전 곡·자동 재생이 그대로 되는지 확인한다. (`/volume` 은 지웠다)
 - [ ] 바꾸기 전후 `docker stats` CPU 를 비교한다.
+
+## yt-dlp 의 JS 런타임 경고 (2026-12-09 기록)
+
+- 최신 yt-dlp(2026.12.06)로 로컬에서 받아 보니 "JS 런타임이 없으면 유튜브 추출은 지원 중단, 일부 포맷이 빠질 수 있다"는 경고가 나왔다. 기본으로 켜진 런타임은 deno 뿐이다.
+- 지금은 경고만 나고 Opus(251 등)·m4a 포맷이 목록에 있었고 Opus 파일을 받아 재생 경로까지 확인했다. 주간 재빌드로 최신 yt-dlp 를 받으므로, 언젠가 경고가 실패로 바뀔 수 있다.
+- 대응 후보(아직 안 함): 이미지에 있는 node 를 쓰도록 `--js-runtimes node` 를 넘기고, 풀이 스크립트가 들어 있는 `yt-dlp[default]`(yt-dlp-ejs 포함)로 설치한다. 자세한 건 yt-dlp 위키의 EJS 문서를 본다.
 
 ## Docker 이미지 정리 후보 (음악 작업 때 같이)
 

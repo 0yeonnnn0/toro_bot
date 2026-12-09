@@ -10,6 +10,33 @@ docker compose logs -f --tail=100
 
 SQLite DB는 `./data:/app/data` 볼륨에 저장된다. Compose 파일은 `DATABASE_URL` 기본값을 `file:/app/data/toro.db`로 제공한다. 컨테이너 시작 시 `prisma migrate deploy` 후 앱을 시작한다. ffmpeg, yt-dlp, Codex CLI가 이미지에 포함된다.
 
+## yt-dlp 주간 갱신
+
+유튜브가 바뀌면 오래된 yt-dlp 는 검색·다운로드가 깨진다. 그래서 이미지를 주기적으로 다시 빌드한다.
+
+- `.github/workflows/deploy.yml` 은 main push 때, 매주 월요일 03:00 UTC(한국 12:00)에, Actions 화면의 "Run workflow"(수동) 때 `dusehd1/toro-bot:latest` 를 다시 빌드해 푸시한다.
+- `Dockerfile` 의 yt-dlp 설치 줄은 `ARG YTDLP_REFRESH` 에 묶여 있다. 워크플로가 실행마다 다른 값(`run_id-run_attempt`)을 넘기므로 이 줄은 빌드 캐시를 쓰지 않고 그때의 최신 yt-dlp 를 받는다. 지금 워크플로는 빌드 캐시(GHA cache)를 쓰지 않지만, 나중에 캐시를 켜도 yt-dlp 는 새로 받는다.
+- 로컬에서 직접 빌드할 때 최신 yt-dlp 를 받으려면 `docker compose build --build-arg YTDLP_REFRESH=$(date +%s)` 처럼 값을 바꿔 준다.
+- GitHub 는 저장소에 60일 동안 활동이 없으면 예약 실행(schedule)을 멈출 수 있다. 멈췄으면 Actions 화면에서 다시 켠다.
+
+NAS 가 새 이미지를 자동으로 받는지는 저장소 밖(NAS 설정)이라 여기서 확인할 수 없다. 레포에는 두 방법이 준비돼 있다: compose 의 Watchtower label(`com.centurylinklabs.watchtower.enable=true`)과 Task Scheduler 용 `nas/nas-sync.sh`. 확인 방법:
+
+```bash
+# NAS 에서
+docker ps --format '{{.Names}} {{.Image}}' | grep -i watchtower    # Watchtower 컨테이너가 떠 있는지
+tail -n 20 /volume1/docker/toro-bot/sync.log                        # nas-sync.sh 를 쓰면 최근 실행 기록
+docker exec toro-bot yt-dlp --version                               # 실제 쓰는 yt-dlp 버전 (주간 빌드 날짜 근처여야 함)
+docker image inspect dusehd1/toro-bot:latest --format '{{.Created}}' # 받은 이미지 생성 시각
+```
+
+월요일 빌드 뒤 하루가 지나도 `yt-dlp --version` 이 그대로면 자동 갱신이 안 되는 것이다. 이때는 `docker compose pull && docker compose up -d` 로 직접 받는다.
+
+## 음악 재생
+
+- 유튜브 오디오가 WebM/Opus 면 디코딩·인코딩 없이 Opus 패킷을 그대로 Discord 로 넘긴다. Opus 가 아니면(m4a/aac 등) ffmpeg(libopus)로 Ogg/Opus 로 바꿔 넘긴다. 둘 다 Node 쪽 JS Opus 인코더(`opusscript`)를 쓰지 않는다.
+- 볼륨 조절 기능(`/volume`)은 없다. 소리는 원본 음량으로 나가고, 듣는 사람이 Discord 에서 봇 사용자 음량을 조절한다.
+- Alpine `ffmpeg` 의 libopus 포함 여부는 `docker exec toro-bot ffmpeg -hide_banner -encoders | grep libopus` 로 확인한다.
+
 채팅 기본 AI는 OpenAI API 키가 아니라 Codex CLI 연결을 사용한다. 컨테이너는 `CODEX_HOME=/codex`를 읽고, compose는 호스트의 `${CODEX_HOME_HOST:-./codex}`를 `/codex`로 마운트한다. NAS에서는 Codex CLI 로그인을 한 뒤 `auth.json`/`config.toml`을 `/volume1/docker/toro-bot/codex/` 아래에 두거나, `.env`에 `CODEX_HOME_HOST=/path/to/.codex`를 지정한다. Codex CLI가 세션 토큰을 갱신할 수 있어야 하므로 이 마운트는 read-write다. `GOOGLE_API_KEY`는 Codex 실패 시 Gemini로 다시 시도할 때와 이미지가 붙은 멘션을 Gemini로 보낼 때 쓴다.
 
 ## 이미지 생성
