@@ -19,18 +19,6 @@ export interface BotStatus {
   };
 }
 
-export interface UserStat {
-  id: string;
-  displayName: string;
-  messages: number;
-  gotReplies: number;
-}
-
-export interface Keyword {
-  word: string;
-  count: number;
-}
-
 export interface LogEntry {
   timestamp: number;
   guild?: string;
@@ -56,61 +44,4 @@ export interface ErrorEntry {
   type: string;
   message: string;
   detail: string;
-}
-
-export interface PresetInfo {
-  id: string;
-  name: string;
-  description: string;
-  active: boolean;
-  enabled: boolean;
-}
-
-export interface Preset extends PresetInfo {
-  prompt: string;
-  ownerSuffix: string;
-  userSuffix: string;
-  voice: string;
-}
-
-export interface ChatLogEntry {
-  id: string;
-  sessionId: string;
-  characterId: string;
-  characterName: string;
-  nickname: string;
-  userMessage: string;
-  botReply: string;
-  model: string;
-  timestamp: number;
-}
-
-
-export interface StoredMemo {
-  id: string;
-  team: { name: string; slug: string };
-  authorDiscordUserId: string;
-  subjectDiscordUserId: string | null;
-  content: string;
-  sourceGuildId: string | null;
-  sourceChannelId: string | null;
-  sourceMessageId: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface StoredConversation {
-  id: string;
-  team: { name: string; slug: string };
-  guildId: string | null;
-  channelId: string;
-  updatedAt: string;
-  messages: Array<{
-    id: string;
-    role: string;
-    displayName: string | null;
-    discordUserId: string | null;
-    content: string;
-    createdAt: string;
-  }>;
 }
