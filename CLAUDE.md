@@ -14,119 +14,95 @@ npm run typecheck    # tsc --noEmit
 
 # Frontend
 cd frontend
-npm run dev          # vite dev server
+npm run dev          # vite dev server (/api → localhost:3000 프록시)
 npm run build        # vite build → frontend/dist/
+npm run lint         # eslint (CI 에서는 돌리지 않음)
 
 # Docker (local)
 docker compose up -d
 
-# NAS deploy — push to main triggers GitHub Actions → Docker Hub → Watchtower auto-pull
-git push origin main
+# 로컬 게임 확인 (디스코드 토큰 없이 공개 API·화면만, 가짜 로그인)
+NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx src/dev/game-server.ts
 ```
 
-### CI/CD pipeline
+### Git 브랜치와 CI/CD
 
-`develop` → CI (typecheck + test + frontend build) → merge to `main` → Docker image build+push → Watchtower pulls on NAS automatically.
+- `develop` 브랜치는 없다. 개인 작업 브랜치(예: `yeonnnn`)에서 고치고, 여러 수정을 PR 하나로 모아 `main` 에 머지한다.
+- CI(`.github/workflows/ci.yml`): `main` push 와 `main` 대상 PR 에서 백엔드 typecheck·test, frontend build.
+- 배포(`.github/workflows/deploy.yml`): `main` push → Docker Hub `dusehd1/toro-bot:latest` → NAS Watchtower 가 새 이미지를 받아 컨테이너 교체.
+- 게임하는 동안에는 main 에 머지하지 않는다 (자동 배포가 진행 중인 판을 끝낸다).
 
-### Git branching
+## 구조
 
-기능 개발 시 `develop`에서 직접 작업하지 말고, **기능별 브랜치를 새로 파서** 진행한다.
+### 진입점
 
-```bash
-git checkout develop
-git checkout -b feat/기능이름      # 브랜치 생성
-# 작업 후
-git push origin feat/기능이름
-gh pr create --base develop        # develop으로 PR
-# 머지 후 develop → main PR로 배포
-```
+- `src/index.ts` — 봇 로그인 후 Express 서버 시작
+- `src/bot/client.ts` — Discord 이벤트 연결: 슬래시 명령, 버튼(공모전·`music_*`), 서버 입장 시 명령 등록, 음성 채널이 비면 퇴장, 게임 방 안내 연결, 공모전 알림 시작
+- `src/dev/game-server.ts` — 로컬 게임 확인용 별도 진입점 (봇·관리자 API 없음)
 
-브랜치 네이밍: `feat/기능`, `fix/버그`, `docs/문서`, `refactor/리팩토링`
+### 멘션 응답 (`src/bot/`)
 
-## Important files
+- `message-handler.ts` — `@TORO` 멘션일 때만 응답(`message-policy.ts`). 음소거 채널은 무시. 사진 검색 → 이미지 생성 → 일반 답변 순으로 분기
+- `channel-context.ts` — 최근 2시간 메시지, 50개 미만이면 최근 50개까지(최대 200개 조회)를 대화 맥락으로 만든다
+- `scrape.ts` — 검색 의도가 있으면 DuckDuckGo 결과를 맥락에 붙인다. 사용자가 보낸 URL은 가져오지 않는다
+- `image-search.ts` — "사진 찾아줘"류 요청에 이미지 검색 결과 첨부
+- `ai.ts` — `callAI()` 로 `codex`(기본)·`google`·`openai`·`anthropic` 호출. 실패하면 Gemini(`GOOGLE_FALLBACK_MODEL`)로 다시 시도. 이미지가 붙고 provider 가 codex 면 Google 키가 있을 때 Gemini 로 보낸다
+- `prompt/` — 고정 페르소나 하나(`neko`, 이름 TORO). `buildPromptWithCustom()` 이 그 프롬프트를 돌려준다
+- `draw.ts` — `/draw`·자연어 이미지 생성. Codex CLI 로만 그린다. 다른 이미지 API 대체 경로는 없다(OpenAI·Google 이미지 코드는 지웠다)
+- `queue.ts` — 멘션 AI 요청 전역 동시 처리 3개, 대기 15초 넘으면 버림. 멘션 폭주는 이 큐가 막는다(사용자별 대기 시간은 없다)
+- `history.ts` — 대화 메시지 타입(`HistoryMessage`, `ImageData`)만 있다. 채널 기록을 저장하지 않는다
 
-### Backend (`src/`)
+### 슬래시 명령 (`src/bot/commands/`)
 
-- `src/index.ts` — entrypoint; boots the Discord bot and dashboard server
-- `src/bot/client.ts` — Discord message handler, auto-participation logic (auto/interval/mute modes), mention handling, image extraction
-- `src/bot/ai.ts` — multi-provider AI calls (Anthropic/OpenAI/Google) with automatic fallback to `gemma-3-27b-it` on rate limits; exports `getReply()`, `judgeAndReply()`, `callAI()`
-- `src/bot/commands/` — slash command definitions and handlers (`/help`, `/status`, `/summary`, `/draw`, `/mute`, `/mutestatus`, `/공모전`, `/게임`, 음악)
-- `src/bot/prompt/` — fixed single TORO persona (`neko` in `default-presets.ts`); `buildPromptWithCustom()` returns its prompt. Other preset functions are inactive stubs
-- `src/bot/history.ts` — per-channel message history (max 30), in-memory only
-- `src/bot/draw.ts` — Codex-first image generation for /draw, with OpenAI image API fallback
-- `src/bot/scrape.ts` — URL content extraction for AI context
-- `src/bot/queue.ts` — concurrent request limiter (max 3), per-user cooldown (3s), queue timeout (15s)
-- `src/shared/state.ts` — global state singleton; config, stats, logs, events, errors, user stats, keywords; auto-saves to `data/state.json` every 30s
-- `src/shared/keys.ts` — API key masking utility
-- `src/dashboard/server.ts` — Express server with auth (session-based, rate-limited login), serves frontend and API
-- `src/dashboard/routes/api.ts` — REST API endpoints for dashboard
+- `definitions.ts` — 명령 17개 정의. `index.ts` 가 길드마다 등록(전역 명령은 비움)하고 분기한다
+- `settings.ts`(`/help`·`/status`), `chat.ts`(`/summary`), `media.ts`(`/draw`), `mute.ts`(`/mute`·`/mutestatus`, 메모리), `contest.ts`(`/공모전`), `game.ts`(`/게임`)
+- `music.ts`·`music-ui.ts` — 음악 명령, 검색 선택 버튼, 재생 컨트롤러
+
+### 음악 (`src/bot/music/`)
+
+- `player.ts` — 서버별 대기열·재생·이전 곡·볼륨·자동 재생, 재생 기록 저장(`dashboard/music-logs.ts`)
+- `search.ts`·`autoplay.ts`·`stream.ts` — yt-dlp 검색·추천, 임시 파일 다운로드 후 FFmpeg 로 PCM 스트림
+
+### 공모전 (`src/contest/`)
+
+- `source.ts`(GitHub 이슈에서 공모전 수집) → `notifier.ts`(주기 실행, 채널별 일일 상한) → `notification.ts`(메시지·버튼) → `store.ts`(Prisma). 버튼은 `interaction.ts` 가 전역에서 처리
+
+### 웹 카드 게임 (`src/games/`)
+
+- `rooms.ts` — 방·자리·타이머·접속 관리 (메모리, 재시작하면 사라짐). `registry.ts` 가 한계선 방 관리자를 하나 둔다
+- `limit/engine.ts`·`limit/view.ts`·`limit/config.ts` — 한계선 규칙, 사람별로 보이는 상태, 설정값
+- `membership.ts` — 방을 만든 서버의 멤버인지 봇으로 확인
+- `announcer.ts` — 채널 안내 메시지 갱신, 판이 끝나면 순위 게시
+
+### 웹 서버 (`src/dashboard/`)
+
+- `server.ts` — `/healthz`, 공개 `/api`, 관리자 `/api/admin`(비밀번호 로그인, 메모리 세션 쿠키 `sid`), 정적 화면
+- `routes/public.ts` — 공개 경로 목록이 여기 적혀 있다: 음악 기록, Discord 로그인(`web-auth.ts`), 게임 API(`game.ts`, SSE). 개발용 `dev-game.ts` 는 `NODE_ENV=development` + `GAME_DEV_AUTH=1` 일 때만
+- `routes/api.ts` — 관리자: `status.ts`(상태·설정·키), `logs.ts`(요청 로그), `music-control.ts`(대기열 편집)
+- `discord-oauth.ts`·`web-session-store.ts` — Discord OAuth2(`identify`)와 DB 세션(`WebSession`, 7일)
+
+### 공통
+
+- `src/shared/state.ts` — 설정(`aiProvider`·`model`·`imageRecognition`·API 키·대시보드 비밀번호), 집계 통계, 이벤트·오류를 `data/state.json` 에 30초마다 저장. SIGTERM/SIGINT 때도 저장
+- `src/shared/log-store.ts` — 비식별 요청 로그를 `data/logs/<날짜>.json` 에 저장
+- `src/shared/ai-defaults.ts` — provider 별 기본 모델, 옛 기본값 이전
+- `src/db/client.ts` — Prisma 클라이언트 (SQLite)
 
 ### Frontend (`frontend/src/`)
 
-- `frontend/src/App.tsx` — router; public `/music` and `/game/limit/:code` + auth-gated `/admin/*`
-- `frontend/src/main.tsx` — React root with `next-themes` ThemeProvider (light/dark)
-- `frontend/src/pages/Dashboard.tsx` — overview with live status, request/reply counts, AI queue, product policy
-- `frontend/src/pages/Settings.tsx` — settings (AI model, image recognition, API keys)
-- `frontend/src/pages/Logs.tsx` — 3-tab log viewer (requests, events, errors)
-- `frontend/src/pages/Login.tsx` — password login
-- `frontend/src/components/Nav.tsx` — sticky nav with online indicator + theme toggle
-- `frontend/src/style.css` — full design system; CSS custom properties for light/dark theming; Toss-inspired clean design; responsive breakpoints at 768/600/375px
+- `App.tsx` — 라우터: 공개 `/music`, `/game/limit/:code` + 로그인 필요한 `/admin`, `/admin/logs`, `/admin/settings`, `/admin/music`
+- `pages/Music.tsx` — 공개는 재생 기록·통계, 관리자(`editable`)는 대기열 편집까지
+- `pages/game/` — 한계선 웹 테이블 (상태 GET + SSE, 오류가 이어지면 폴링)
+- `pages/Dashboard.tsx`·`Logs.tsx`·`Settings.tsx`·`Login.tsx`, `components/Nav.tsx`
+- `style.css` — 관리자·음악 화면 디자인 (light/dark, `next-themes` class 방식). 게임 화면은 `pages/game/limit.css`
+- `public/sw.js`·`manifest.json` — 간단한 PWA (API 는 캐시하지 않음)
 
-### Config & Data
+### 설정과 데이터
 
-- `.env` — secrets and config (never committed)
-- `data/state.json` — runtime state (config, stats, logs) — auto-saved
-- `Dockerfile` — multi-stage build (frontend → backend → production alpine)
-- `.github/workflows/ci.yml` — typecheck + test + frontend build on push
-- `.github/workflows/deploy.yml` — Docker Hub push on main branch
-
-## Architecture notes
-
-### Message flow
-
-```
-Discord message → client.ts
-  ├─ bot message → ignore
-  │
-  ├─ add to history + stats + keyword tracking
-  │
-  ├─ @mention → immediate reply (URL scrape)
-  │
-  └─ replyMode check:
-      ├─ "mute" → skip
-      ├─ "auto" → 30s cooldown → AI judge (judgeAndReply)
-      └─ "interval" → timer OR message count → AI judge
-          │
-          └─ AI responds or returns "<SKIP>"
-```
-
-### AI provider system
-
-- `callAI()` is the single entry point; dispatches to Anthropic/OpenAI/Google based on `state.config.aiProvider`
-- On 429/quota/500/503 errors, automatically falls back to `gemma-3-27b-it` (free Google model)
-- System prompt is the fixed TORO persona prompt (`buildPromptWithCustom()`)
-
-### Persona
-
-- No preset selection or editing; only the fixed `neko` persona in `src/bot/prompt/default-presets.ts` is used
-
-### Queue & rate limiting
-
-- Max 3 concurrent AI requests globally
-- Per-user cooldown: 3 seconds between replies
-- Queue timeout: 15 seconds (stale requests dropped)
-
-### Frontend theming
-
-- `next-themes` with class strategy (`html.dark`)
-- CSS custom properties in `:root` (light) and `.dark` (dark)
-- Accent: `#3182f6` (light) / `#4c9aff` (dark) — Toss blue
-
-### State persistence
-
-- `state.ts` auto-saves to `data/state.json` every 30 seconds
-- Graceful shutdown saves on SIGTERM/SIGINT
-- Config changes from dashboard are written to state immediately
+- `.env` — 비밀값과 설정 (커밋 금지). 템플릿은 `.env.example`
+- `data/` — `state.json`, `logs/`, `music-logs.json`, SQLite DB. git 과 Docker 빌드에서 제외
+- `prisma/schema.prisma` — 쓰는 모델: `Contest*`, `WebSession`. 옛 모델 `Team`·`TeamMember`·`ActiveTeamSelection`·`TeamInvite`·`Conversation`·`ConversationMessage`·`Memo`·`TeamCalendarConnection`, enum `TeamRole` 은 스키마에 남아 있고 코드는 쓰지 않는다. NAS 백업 후 테이블을 지우는 마이그레이션으로 삭제 예정
+- `Dockerfile` — frontend 빌드 → backend 빌드 → 운영 이미지(ffmpeg, yt-dlp, Codex CLI 포함). 시작할 때 `prisma migrate deploy`
 
 ## Coding guidelines
 
@@ -152,17 +128,15 @@ Discord message → client.ts
 - Korean comments/logs for internal messages; English for code identifiers
 - Toast notifications via `sonner` for user feedback
 - API errors: return `{ error: string }` with appropriate HTTP status
-- All AI calls go through `callAI()` — never call provider APIs directly
+- 채팅 답변 AI 호출은 `callAI()` 를 거친다. `/draw` 이미지 생성만 `draw.ts` 가 Codex CLI 를 직접 실행한다
+- 새 공개 `/api` 경로는 `routes/public.ts` 에 명시적으로 추가하고 주석 목록도 고친다
 - Inline styles in React only when truly dynamic; prefer CSS classes in `style.css`
 - Test files colocated: `foo.ts` → `foo.test.ts`
+- 지운 기능이 돌아오지 않게 막는 테스트가 있다: `definitions.test.ts`(명령 목록), `server.test.ts`(옛 API 404), `state.test.ts`, `message-policy.test.ts`, `prompt.test.ts`(고정 페르소나)
 
 ## NAS deployment
 
-- Synology NAS running Docker (Container Manager)
+- Synology NAS running Docker (Container Manager), compose 예시는 `nas/docker-compose.yml`
 - Bot container: `dusehd1/toro-bot:latest`
-- Watchtower container auto-pulls new images
+- Watchtower container auto-pulls new images (`nas/nas-sync.sh` 는 Task Scheduler 로 돌리는 대안)
 - Volumes: `./data:/app/data` + Codex login (`${CODEX_HOME_HOST:-./codex}:/codex`)
-
-## Open questions
-
-- Consider user relationship mapping for richer social context
