@@ -125,10 +125,11 @@ async function viewOf(app: TestApp, code: string, userId: string): Promise<RoomV
   return ((await response.json()) as { room: RoomView }).room;
 }
 
-/** a·b·c 를 앉히고(방장 a) 시작한 방의 코드. */
+/** a·b·c 를 앉히고(방장 a) b·c 가 준비한 뒤 시작한 방의 코드. */
 function startedRoom(app: TestApp): string {
   const { room } = app.rooms.create(GUILD, CHANNEL, "a");
-  for (const id of ["a", "b", "c"]) app.rooms.sit(room.code, profile(id));
+  for (const id of ["a", "b", "c"]) app.rooms.join(room.code, profile(id));
+  for (const id of ["b", "c"]) app.rooms.setReady(room.code, id, true);
   app.rooms.start(room.code, "a");
   return room.code;
 }
@@ -191,11 +192,11 @@ describe("game API", () => {
     const { room } = app.rooms.create(GUILD, CHANNEL, "a");
 
     const response = await get(app, `/api/game/limit/${room.code}`, "outsider");
-    const sit = await post(app, `/api/game/limit/${room.code}/sit`, "outsider");
+    const join = await post(app, `/api/game/limit/${room.code}/join`, "outsider");
 
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: "not_member" });
-    expect(sit.status).toBe(403);
+    expect(join.status).toBe(403);
     expect(app.rooms.get(room.code)?.seats).toEqual([]);
   });
 
@@ -203,7 +204,7 @@ describe("game API", () => {
     const app = await startApp();
 
     const response = await get(app, "/api/game/limit/ZZZZZZ", "a");
-    const action = await post(app, "/api/game/limit/ZZZZZZ/sit", "a");
+    const action = await post(app, "/api/game/limit/ZZZZZZ/join", "a");
 
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual({ error: "not_found" });
@@ -239,28 +240,104 @@ describe("game API", () => {
     expect(touch).toHaveBeenCalledWith(code, "b");
   });
 
-  it("sits with the member profile and lets the host start", async () => {
+  it("joins with the member profile, readies up and lets the host start", async () => {
     const app = await startApp();
     const { room } = app.rooms.create(GUILD, CHANNEL, "a");
 
-    const sitA = await post(app, `/api/game/limit/${room.code}/sit`, "a");
-    const sitB = await post(app, `/api/game/limit/${room.code}/sit`, "b");
+    const joinA = await post(app, `/api/game/limit/${room.code}/join`, "a", { auto: true });
+    const joinB = await post(app, `/api/game/limit/${room.code}/join`, "b");
+    const startEarly = await post(app, `/api/game/limit/${room.code}/start`, "a");
+    const readyB = await post(app, `/api/game/limit/${room.code}/ready`, "b", { ready: true });
     const startByB = await post(app, `/api/game/limit/${room.code}/start`, "b");
     const start = await post(app, `/api/game/limit/${room.code}/start`, "a");
 
-    expect(sitA.status).toBe(200);
-    expect(((await sitB.json()) as { room: RoomView }).room.seats).toEqual([profile("a"), profile("b")]);
+    expect(joinA.status).toBe(200);
+    expect(((await joinB.json()) as { room: RoomView }).room.seats).toEqual([
+      { ...profile("a"), ready: false },
+      { ...profile("b"), ready: false },
+    ]);
+    expect(startEarly.status).toBe(409);
+    await expect(startEarly.json()).resolves.toEqual({ error: "not_all_ready" });
+    expect(((await readyB.json()) as { room: RoomView }).room.seats.map(s => s.ready)).toEqual([false, true]);
     expect(startByB.status).toBe(409);
     await expect(startByB.json()).resolves.toEqual({ error: "not_host" });
     expect(start.status).toBe(200);
     expect(app.rooms.get(room.code)?.status).toBe("playing");
   });
 
+  it("validates join and ready bodies and their permissions", async () => {
+    const app = await startApp();
+    const { room } = app.rooms.create(GUILD, CHANNEL, "a");
+    const path = (action: string) => `/api/game/limit/${room.code}/${action}`;
+    await post(app, path("join"), "a");
+    await post(app, path("join"), "b");
+
+    for (const body of [undefined, {}, { ready: "yes" }, { ready: 1 }, { ready: null }]) {
+      const response = await post(app, path("ready"), "b", body);
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({ error: "invalid_body" });
+    }
+    const badAuto = await post(app, path("join"), "c", { auto: "true" });
+    expect(badAuto.status).toBe(400);
+
+    const hostReady = await post(app, path("ready"), "a", { ready: true });
+    const spectatorReady = await post(app, path("ready"), "c", { ready: true });
+    expect(hostReady.status).toBe(409);
+    await expect(hostReady.json()).resolves.toEqual({ error: "host_cannot_ready" });
+    expect(spectatorReady.status).toBe(409);
+    await expect(spectatorReady.json()).resolves.toEqual({ error: "not_seated" });
+    expect(app.rooms.get(room.code)?.seats.map(s => s.ready)).toEqual([false, false]);
+  });
+
+  it("never seats more than the maximum on concurrent joins and skips a left user's auto-join", async () => {
+    const app = await startApp();
+    const ids = ["a", "b", "c", "d", "e", "f", "g"];
+    for (const id of ids) app.members.add(id);
+    const { room } = app.rooms.create(GUILD, CHANNEL, "a");
+
+    const responses = await Promise.all(ids.map(id => post(app, `/api/game/limit/${room.code}/join`, id, { auto: true })));
+
+    const statuses = responses.map(r => r.status);
+    expect(statuses.filter(status => status === 200)).toHaveLength(LIMIT_CONFIG.maxPlayers);
+    expect(statuses.filter(status => status === 409)).toHaveLength(ids.length - LIMIT_CONFIG.maxPlayers);
+    expect(app.rooms.get(room.code)?.seats).toHaveLength(LIMIT_CONFIG.maxPlayers);
+
+    // 스스로 나간 사람의 자동 참가는 200 이지만 앉히지 않는다. [참가하기](auto 없음)는 앉힌다
+    const seated = app.rooms.get(room.code)?.seats.map(s => s.userId) ?? [];
+    const leaver = seated[seated.length - 1];
+    await post(app, `/api/game/limit/${room.code}/leave`, leaver);
+    const auto = await post(app, `/api/game/limit/${room.code}/join`, leaver, { auto: true });
+    expect(auto.status).toBe(200);
+    expect(((await auto.json()) as { room: RoomView }).room.me.seated).toBe(false);
+    const explicit = await post(app, `/api/game/limit/${room.code}/join`, leaver);
+    expect(((await explicit.json()) as { room: RoomView }).room.me.seated).toBe(true);
+  });
+
+  it("keeps GET free of seating side effects", async () => {
+    const app = await startApp();
+    const { room } = app.rooms.create(GUILD, CHANNEL, "a");
+
+    const view = await viewOf(app, room.code, "b");
+
+    expect(view.me.seated).toBe(false);
+    expect(app.rooms.get(room.code)?.seats).toEqual([]);
+  });
+
+  it("does not accept the old sit action", async () => {
+    const app = await startApp();
+    const { room } = app.rooms.create(GUILD, CHANNEL, "a");
+
+    const response = await post(app, `/api/game/limit/${room.code}/sit`, "a");
+
+    expect(response.status).toBe(404);
+    expect(app.rooms.get(room.code)?.seats).toEqual([]);
+  });
+
   it("rejects POSTs from another origin", async () => {
     const app = await startApp();
     const { room } = app.rooms.create(GUILD, CHANNEL, "a");
 
-    const response = await post(app, `/api/game/limit/${room.code}/sit`, "a", undefined, "https://evil.example");
+    const response = await post(app, `/api/game/limit/${room.code}/join`, "a", undefined, "https://evil.example");
 
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: "bad_origin" });
@@ -427,7 +504,7 @@ describe("game API", () => {
     // 같은 코드를 가진 다른 방 객체의 변화는 이 연결에 오지 않는다
     const impostor = { ...room, hostId: "impostor" };
     app.rooms.emit("change", impostor);
-    app.rooms.sit(room.code, profile("b"));
+    app.rooms.join(room.code, profile("b"));
     const next = await events.next();
 
     expect(next.hostId).toBe("a");

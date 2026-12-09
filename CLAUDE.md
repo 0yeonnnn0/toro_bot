@@ -69,7 +69,7 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 
 ### 웹 카드 게임 (`src/games/`)
 
-- `rooms.ts` — 방·자리·타이머·접속 관리 (메모리, 재시작하면 사라짐). `registry.ts` 가 한계선 방 관리자를 하나 둔다
+- `rooms.ts` — 방·자리·준비·타이머·접속 관리 (메모리, 재시작하면 사라짐). 대기실은 화면을 열면 자동 참가(`join` auto, 스스로 나간 사람은 다시 앉히지 않음), 방장 밖 전원 준비 시 시작. `registry.ts` 가 한계선 방 관리자를 하나 둔다
 - `limit/engine.ts`·`limit/view.ts`·`limit/config.ts` — 한계선 규칙, 사람별로 보이는 상태, 설정값
 - `membership.ts` — 방을 만든 서버의 멤버인지 봇으로 확인
 - `announcer.ts` — 채널 안내 메시지 갱신, 판이 끝나면 순위 게시

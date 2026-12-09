@@ -23,9 +23,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   // 방 관리
   not_host: '방장만 할 수 있어요.',
   room_full: `자리가 다 찼어요 (최대 ${MAX_PLAYERS}명).`,
-  already_seated: '이미 자리에 앉아 있어요.',
-  not_seated: '자리에 앉은 사람만 할 수 있어요.',
-  bad_player_count: `${MIN_PLAYERS}~${MAX_PLAYERS}명이 앉아야 시작할 수 있어요.`,
+  already_seated: '이미 참가해 있어요.',
+  not_seated: '참가한 사람만 할 수 있어요.',
+  bad_player_count: `${MIN_PLAYERS}~${MAX_PLAYERS}명이 참가해야 시작할 수 있어요.`,
+  not_all_ready: '방장 말고 모두 준비해야 시작할 수 있어요.',
+  host_cannot_ready: '방장은 준비 없이 시작해요.',
   not_in_lobby: '이미 게임이 시작됐어요.',
   not_playing: '진행 중인 게임이 없어요.',
   // 규칙 엔진
@@ -112,10 +114,10 @@ export function outcomeMessage(outcome: RoomOutcome | null, hasGame: boolean): s
       }
       if (outcome.reason === 'error') return '오류로 판이 중단됐어요.'
       // 빈 방 점검(5분)과, 아무도 접속해 있지 않은 채 마감 타이머로 판이 끝난 경우 둘 다 이 문구다
-      return '자리에 앉은 사람이 모두 나가서 게임이 순위 없이 중단됐어요.'
+      return '참가자가 모두 나가서 게임이 순위 없이 중단됐어요.'
     case 'closed':
       return outcome.reason === 'host_left'
-        ? '방장이 나가고 앉은 사람이 없어 방이 닫혔어요.'
+        ? '방장이 나가고 남은 참가자가 없어 방이 닫혔어요.'
         : `${EMPTY_ROOM_MINUTES}분 동안 아무도 없어서 방이 닫혔어요.`
   }
 }

@@ -1,13 +1,13 @@
 // 보는 사람 기준의 방 상태. 브라우저로 나가는 방 정보는 이 뷰뿐이다.
 import { toView, type LimitView } from "./limit/view";
-import type { MemberProfile } from "./membership";
-import type { Room, RoomOutcome, RoomStatus } from "./rooms";
+import type { Room, RoomOutcome, RoomStatus, Seat } from "./rooms";
 
 export interface RoomView {
   code: string;
   status: RoomStatus;
   hostId: string;
-  seats: MemberProfile[];
+  /** 자리 순서대로 프로필과 대기실 준비 여부 */
+  seats: Seat[];
   deadline: number | null;
   outcome: RoomOutcome | null;
   me: { userId: string; isHost: boolean; seated: boolean };

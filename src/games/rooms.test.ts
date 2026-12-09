@@ -48,12 +48,24 @@ function record(manager: RoomManager): { changes: Room[]; ends: Array<[Room, Roo
   return { changes, ends };
 }
 
-/** 방을 만들고 seatIds를 앉힌 뒤 방장 hostId로 시작한다. */
+/** 방장이 아닌 앉은 사람을 모두 준비시킨다. */
+function readyAll(manager: RoomManager, code: string): void {
+  const room = manager.get(code);
+  if (!room) throw new Error(`방 ${code}가 없다`);
+  for (const seat of room.seats) if (seat.userId !== room.hostId) manager.setReady(code, seat.userId, true);
+}
+
+/** 방을 만들고 seatIds를 앉혀 모두 준비시킨 뒤 방장 hostId로 시작한다. */
 function startedRoom(manager: RoomManager, seatIds: string[], hostId = "h", channelId = CHANNEL): string {
   const { room } = manager.create(GUILD, channelId, hostId);
-  for (const id of seatIds) manager.sit(room.code, profile(id));
+  for (const id of seatIds) manager.join(room.code, profile(id));
+  readyAll(manager, room.code);
   manager.start(room.code, hostId);
   return room.code;
+}
+
+function readyOf(manager: RoomManager, code: string): Record<string, boolean> {
+  return Object.fromEntries((manager.get(code)?.seats ?? []).map(seat => [seat.userId, seat.ready]));
 }
 
 function roomOf(manager: RoomManager, code: string): Room {
@@ -102,34 +114,35 @@ describe("RoomManager: rooms and seats", () => {
     const manager = makeManager();
     const { room } = manager.create(GUILD, CHANNEL, "h");
     expect(room.seats).toEqual([]);
-    manager.sit(room.code, profile("a"));
-    expectRoomError(() => manager.sit(room.code, profile("a")), "already_seated");
-    for (const id of ["b", "c", "d", "e"]) manager.sit(room.code, profile(id));
-    expectRoomError(() => manager.sit(room.code, profile("f")), "room_full");
-    expectRoomError(() => manager.sit("NOPE00", profile("a")), "not_found");
+    manager.join(room.code, profile("a"));
+    expectRoomError(() => manager.join(room.code, profile("a")), "already_seated");
+    for (const id of ["b", "c", "d", "e"]) manager.join(room.code, profile(id));
+    expectRoomError(() => manager.join(room.code, profile("f")), "room_full");
+    expectRoomError(() => manager.join("NOPE00", profile("a")), "not_found");
   });
 
   it("starts only for the host with 2..5 seated players", () => {
     const manager = makeManager();
     const { room } = manager.create(GUILD, CHANNEL, "h");
-    manager.sit(room.code, profile("a"));
+    manager.join(room.code, profile("a"));
     expectRoomError(() => manager.start(room.code, "h"), "bad_player_count");
-    manager.sit(room.code, profile("b"));
+    manager.join(room.code, profile("b"));
+    readyAll(manager, room.code);
     expectRoomError(() => manager.start(room.code, "a"), "not_host");
     const started = manager.start(room.code, "h");
     expect(started.status).toBe("playing");
     expect(started.game?.players.map(p => p.id)).toEqual(["a", "b"]);
     expect(started.deadline).toBe(Date.now() + LIMIT_CONFIG.revealMs);
     expectRoomError(() => manager.start(room.code, "h"), "not_in_lobby");
-    expectRoomError(() => manager.sit(room.code, profile("c")), "not_in_lobby");
+    expectRoomError(() => manager.join(room.code, profile("c")), "not_in_lobby");
   });
 
   it("transfers host in the lobby and closes an empty lobby", () => {
     const manager = makeManager();
     const events = record(manager);
     const { room } = manager.create(GUILD, CHANNEL, "h");
-    manager.sit(room.code, profile("h"));
-    manager.sit(room.code, profile("a"));
+    manager.join(room.code, profile("h"));
+    manager.join(room.code, profile("a"));
     const afterHost = manager.leave(room.code, "h");
     expect(afterHost.hostId).toBe("a");
     expect(afterHost.seats.map(s => s.userId)).toEqual(["a"]);
@@ -147,8 +160,8 @@ describe("RoomManager: rooms and seats", () => {
   it("passes the host to the first seat when a spectating host leaves the lobby", () => {
     const manager = makeManager();
     const { room } = manager.create(GUILD, CHANNEL, "h");
-    manager.sit(room.code, profile("a"));
-    manager.sit(room.code, profile("b"));
+    manager.join(room.code, profile("a"));
+    manager.join(room.code, profile("b"));
     expect(manager.leave(room.code, "h").hostId).toBe("a");
     // 앉지 않은 사람이 나가는 것은 아무 일도 하지 않는다
     expect(manager.leave(room.code, "zz").seats.map(s => s.userId)).toEqual(["a", "b"]);
@@ -179,13 +192,127 @@ describe("RoomManager: rooms and seats", () => {
   });
 });
 
+describe("RoomManager: joining and readiness", () => {
+  it("auto-joins once, keeps the seat limit and never double-seats", () => {
+    const manager = makeManager();
+    const { room } = manager.create(GUILD, CHANNEL, "h");
+    manager.join(room.code, profile("h"), { auto: true });
+    // 이미 앉은 사람의 자동 참가는 아무 일도 하지 않는다 (직접 참가는 already_seated)
+    expect(manager.join(room.code, profile("h"), { auto: true }).seats).toHaveLength(1);
+    expectRoomError(() => manager.join(room.code, profile("h")), "already_seated");
+    for (const id of ["a", "b", "c", "d"]) manager.join(room.code, profile(id), { auto: true });
+    expect(room.seats).toHaveLength(LIMIT_CONFIG.maxPlayers);
+    // 여섯째부터는 자동이든 직접이든 자리가 없다 (관전)
+    expectRoomError(() => manager.join(room.code, profile("f"), { auto: true }), "room_full");
+    expectRoomError(() => manager.join(room.code, profile("f")), "room_full");
+    expect(room.seats).toHaveLength(LIMIT_CONFIG.maxPlayers);
+    // 자리가 나면 관전자가 [참가하기]로 들어온다
+    manager.leave(room.code, "d");
+    manager.join(room.code, profile("f"));
+    expect(room.seats.map(s => s.userId)).toEqual(["h", "a", "b", "c", "f"]);
+  });
+
+  it("does not auto-join someone who left the lobby until they join explicitly", () => {
+    const manager = makeManager();
+    const events = record(manager);
+    const { room } = manager.create(GUILD, CHANNEL, "h");
+    manager.join(room.code, profile("h"), { auto: true });
+    manager.join(room.code, profile("a"), { auto: true });
+    manager.leave(room.code, "a");
+    const changes = events.changes.length;
+    // 새로고침·재접속으로 다시 온 자동 참가는 무시한다
+    expect(manager.join(room.code, profile("a"), { auto: true }).seats.map(s => s.userId)).toEqual(["h"]);
+    expect(events.changes).toHaveLength(changes);
+    // [참가하기]는 받아 주고, 그 뒤로는 다시 자동 참가 대상이다
+    manager.join(room.code, profile("a"));
+    expect(room.seats.map(s => s.userId)).toEqual(["h", "a"]);
+    manager.leave(room.code, "a");
+    manager.join(room.code, profile("a"));
+    expect(manager.join(room.code, profile("a"), { auto: true }).seats.map(s => s.userId)).toEqual(["h", "a"]);
+  });
+
+  it("does not auto-join after the game started", () => {
+    const manager = makeManager();
+    const code = startedRoom(manager, ["h", "a"]);
+    expectRoomError(() => manager.join(code, profile("b"), { auto: true }), "not_in_lobby");
+  });
+
+  it("lets only seated non-hosts toggle ready in the lobby", () => {
+    const manager = makeManager();
+    const events = record(manager);
+    const { room } = manager.create(GUILD, CHANNEL, "h");
+    manager.join(room.code, profile("h"));
+    manager.join(room.code, profile("a"));
+    expect(readyOf(manager, room.code)).toEqual({ h: false, a: false });
+
+    manager.setReady(room.code, "a", true);
+    expect(readyOf(manager, room.code)).toEqual({ h: false, a: true });
+    expect(toRoomView(room, "b").seats.map(s => s.ready)).toEqual([false, true]);
+    // 같은 값이면 알리지 않는다
+    const changes = events.changes.length;
+    manager.setReady(room.code, "a", true);
+    expect(events.changes).toHaveLength(changes);
+    manager.setReady(room.code, "a", false);
+    expect(readyOf(manager, room.code)).toEqual({ h: false, a: false });
+
+    expectRoomError(() => manager.setReady(room.code, "h", true), "host_cannot_ready");
+    expectRoomError(() => manager.setReady(room.code, "spectator", true), "not_seated");
+    expectRoomError(() => manager.setReady("NOPE00", "a", true), "not_found");
+
+    manager.setReady(room.code, "a", true);
+    manager.start(room.code, "h");
+    expectRoomError(() => manager.setReady(room.code, "a", false), "not_in_lobby");
+  });
+
+  it("starts only when every non-host participant is ready", () => {
+    const manager = makeManager();
+    const { room } = manager.create(GUILD, CHANNEL, "h");
+    manager.join(room.code, profile("h"));
+    // 방장 혼자는 인원 부족
+    expectRoomError(() => manager.start(room.code, "h"), "bad_player_count");
+    manager.join(room.code, profile("a"));
+    manager.join(room.code, profile("b"));
+    expectRoomError(() => manager.start(room.code, "h"), "not_all_ready");
+    manager.setReady(room.code, "a", true);
+    expectRoomError(() => manager.start(room.code, "h"), "not_all_ready");
+    manager.setReady(room.code, "b", true);
+    // 방장이 아닌 사람은 모두 준비해도 시작할 수 없다
+    expectRoomError(() => manager.start(room.code, "a"), "not_host");
+    expect(manager.start(room.code, "h").game?.players.map(p => p.id)).toEqual(["h", "a", "b"]);
+  });
+
+  it("joins unready without touching others, and resets readiness on rejoin and host change", () => {
+    const manager = makeManager();
+    const { room } = manager.create(GUILD, CHANNEL, "h");
+    for (const id of ["h", "a", "b"]) manager.join(room.code, profile(id));
+    manager.setReady(room.code, "a", true);
+    manager.setReady(room.code, "b", true);
+    // 새로 들어온 사람은 준비 전, 남의 준비는 그대로
+    manager.join(room.code, profile("c"));
+    expect(readyOf(manager, room.code)).toEqual({ h: false, a: true, b: true, c: false });
+    // 나갔다 다시 들어오면 준비 전, 남이 나가도 준비는 그대로
+    manager.leave(room.code, "b");
+    expect(readyOf(manager, room.code)).toEqual({ h: false, a: true, c: false });
+    manager.join(room.code, profile("b"));
+    expect(readyOf(manager, room.code)).toEqual({ h: false, a: true, c: false, b: false });
+    // 방장이 바뀌면 모두 준비 전으로 (새 방장 아래에서 다시 준비)
+    manager.setReady(room.code, "b", true);
+    manager.setReady(room.code, "c", true);
+    manager.leave(room.code, "h");
+    expect(room.hostId).toBe("a");
+    expect(readyOf(manager, room.code)).toEqual({ a: false, c: false, b: false });
+    expectRoomError(() => manager.start(room.code, "a"), "not_all_ready");
+  });
+});
+
 describe("RoomManager: playing", () => {
   it("rejects actions from people who are not seated or not playing", () => {
     const manager = makeManager();
     const { room } = manager.create(GUILD, CHANNEL, "h");
-    manager.sit(room.code, profile("a"));
+    manager.join(room.code, profile("a"));
     expectRoomError(() => manager.act(room.code, "a", { type: "call" }), "not_playing");
-    manager.sit(room.code, profile("b"));
+    manager.join(room.code, profile("b"));
+    readyAll(manager, room.code);
     manager.start(room.code, "h");
     expectRoomError(() => manager.act(room.code, "h", { type: "reveal", cardIndex: 0 }), "not_seated");
   });

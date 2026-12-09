@@ -768,6 +768,9 @@
 .lt-root .lt-btn.is-hit:hover:not(:disabled) { background: #4a3522; }
 .lt-root .lt-btn.is-fold, .lt-root .lt-btn.is-ghost { background: transparent; color: var(--lt-muted); }
 .lt-root .lt-btn.is-fold:hover:not(:disabled), .lt-root .lt-btn.is-ghost:hover:not(:disabled) { background: rgba(240, 234, 223, 0.06); color: var(--lt-text); }
+/* 대기실 [준비 완료]: 눌린 상태. 글자도 바뀌므로 색만으로 상태를 알리지 않는다 */
+.lt-root .lt-btn.is-ready { background: rgba(111, 214, 178, 0.12); color: var(--lt-mint); border-color: rgba(111, 214, 178, 0.45); }
+.lt-root .lt-btn.is-ready:hover:not(:disabled) { background: rgba(111, 214, 178, 0.2); }
 .lt-root .lt-btn.is-danger { background: var(--lt-over); color: #fff; border-color: transparent; }
 .lt-root .lt-btn.is-danger:hover:not(:disabled) { background: #ff6682; }
 .lt-root .lt-btn:disabled { opacity: 0.38; cursor: not-allowed; }
@@ -950,6 +953,8 @@
   font-size: 13px;
 }
 .lt-root .lt-seat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+/* 대기실 준비 상태는 줄 오른쪽 끝에 */
+.lt-root .lt-lobby-state { margin-left: auto; display: flex; flex: none; }
 .lt-root .lt-badge {
   display: inline-flex;
   align-items: center;

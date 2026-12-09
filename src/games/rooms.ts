@@ -21,6 +21,11 @@ const ROOM_CODE_LENGTH = 6;
 
 export type RoomStatus = "lobby" | "playing" | "finished" | "aborted" | "closed";
 
+/** 자리 하나: 참가자 프로필 + 대기실 준비 여부. 방장은 준비하지 않으므로 방장 자리의 ready는 늘 false다 */
+export interface Seat extends MemberProfile {
+  ready: boolean;
+}
+
 export type RoomOutcome =
   | { kind: "finished"; ranking: RankEntry[] }
   /** host: 방장이 끝냄 · abandoned: 아무도 접속해 있지 않음 · error: 엔진 오류로 더 진행할 수 없음 */
@@ -35,7 +40,7 @@ export interface Room {
   hostId: string;
   status: RoomStatus;
   /** 자리 순서 = 게임 자리 순서 */
-  seats: MemberProfile[];
+  seats: Seat[];
   game: GameState | null;
   /** 현재 차례·단계의 마감 시각(ms) */
   deadline: number | null;
@@ -59,6 +64,8 @@ export type RoomErrorCode =
   | "already_seated"
   | "not_seated"
   | "bad_player_count"
+  | "not_all_ready"
+  | "host_cannot_ready"
   | "not_in_lobby"
   | "not_playing";
 
@@ -89,6 +96,8 @@ interface RoomEntry {
   lastTouchedAt: Map<string, number>;
   /** 게임을 시작한 시각. 게임 중 빈 방 판정은 이보다 앞서 재지 않는다 */
   startedAt: number | null;
+  /** 대기실에서 스스로 자리를 비운 사람. 화면을 다시 열어도 자동 참가하지 않는다 ([참가하기]를 누르면 지운다) */
+  optedOut: Set<string>;
 }
 
 type TerminalStatus = Extract<RoomStatus, "finished" | "aborted" | "closed">;
@@ -143,7 +152,10 @@ export class RoomManager extends EventEmitter {
     this.ctx = options.ctx ?? defaultContext(undefined, this.config);
   }
 
-  /** 채널에 진행 중인 방이 있으면 그 방(created false), 없으면 새 방. 방장은 자동으로 앉지 않는다. */
+  /**
+   * 채널에 진행 중인 방이 있으면 그 방(created false), 없으면 새 방.
+   * 방장도 이때 바로 앉지는 않는다. 방 화면을 열면 다른 사람처럼 자동 참가(join auto)한다.
+   */
   create(guildId: string, channelId: string, hostId: string): { room: Room; created: boolean } {
     const key = channelKey(guildId, channelId);
     const existingCode = this.activeByChannel.get(key);
@@ -173,6 +185,7 @@ export class RoomManager extends EventEmitter {
       lastLeftAt: new Map(),
       lastTouchedAt: new Map(),
       startedAt: null,
+      optedOut: new Set(),
     });
     this.activeByChannel.set(key, room.code);
     this.ensureSweep();
@@ -183,19 +196,45 @@ export class RoomManager extends EventEmitter {
     return this.rooms.get(code)?.room;
   }
 
-  /** 대기실에서 자리에 앉는다. */
-  sit(code: string, player: MemberProfile): Room {
+  /**
+   * 대기실에 참가한다 (자리에 앉는다). 준비하지 않은 상태로 앉고, 이미 앉은 사람의 준비는 그대로 둔다.
+   * auto: 방 화면을 연 브라우저가 대신 부르는 자동 참가다. 이미 앉아 있거나 이 대기실에서 스스로 나간 적이 있으면
+   * 아무 일도 하지 않는다 (나간 사람이 새로고침으로 다시 앉혀지지 않게). 자리가 없으면 room_full을 던진다.
+   * auto가 아니면([참가하기]) 스스로 나간 기록을 지운다.
+   * 한 프로세스 안에서 차례로 처리되므로 동시에 여러 명이 들어와도 maxPlayers를 넘지 않는다.
+   */
+  join(code: string, player: MemberProfile, options: { auto?: boolean } = {}): Room {
+    const entry = this.entryOf(code);
+    const { room } = entry;
+    const auto = options.auto ?? false;
+    if (room.status !== "lobby") throw new RoomError("not_in_lobby");
+    if (room.seats.some(seat => seat.userId === player.userId)) {
+      if (auto) return room;
+      throw new RoomError("already_seated");
+    }
+    if (auto && entry.optedOut.has(player.userId)) return room;
+    if (room.seats.length >= this.config.maxPlayers) throw new RoomError("room_full");
+    entry.optedOut.delete(player.userId);
+    room.seats.push({ userId: player.userId, displayName: player.displayName, avatarUrl: player.avatarUrl, ready: false });
+    this.emitChange(room);
+    return room;
+  }
+
+  /** 대기실에서 준비를 켜거나 끈다. 앉은 사람만, 방장은 할 수 없다 (방장은 준비 없이 시작한다). */
+  setReady(code: string, userId: string, ready: boolean): Room {
     const { room } = this.entryOf(code);
     if (room.status !== "lobby") throw new RoomError("not_in_lobby");
-    if (room.seats.some(seat => seat.userId === player.userId)) throw new RoomError("already_seated");
-    if (room.seats.length >= this.config.maxPlayers) throw new RoomError("room_full");
-    room.seats.push({ ...player });
+    const seat = room.seats.find(s => s.userId === userId);
+    if (!seat) throw new RoomError("not_seated");
+    if (room.hostId === userId) throw new RoomError("host_cannot_ready");
+    if (seat.ready === ready) return room;
+    seat.ready = ready;
     this.emitChange(room);
     return room;
   }
 
   /**
-   * 대기실: 자리를 비운다 (방장이면 다음 자리로 권한 이전, 앉은 사람이 없으면 방을 닫는다).
+   * 대기실: 자리를 비운다 (방장이면 다음 자리로 권한 이전·모두의 준비 해제, 앉은 사람이 없으면 방을 닫는다).
    * 게임 중: 살아 있는 자리 주인이면 기권 (방장이면 다음 생존자로 권한 이전). 관전자·탈락자는 아무 일도 없다.
    * 끝난 방에서는 아무 일도 없다.
    */
@@ -216,7 +255,7 @@ export class RoomManager extends EventEmitter {
     return room;
   }
 
-  /** 방장만, 앉은 사람이 minPlayers..maxPlayers명일 때 판을 시작한다. */
+  /** 방장만, 앉은 사람이 minPlayers..maxPlayers명이고 방장 밖의 모두가 준비했을 때 판을 시작한다. */
   start(code: string, userId: string): Room {
     const entry = this.entryOf(code);
     const { room } = entry;
@@ -225,6 +264,7 @@ export class RoomManager extends EventEmitter {
     if (room.seats.length < this.config.minPlayers || room.seats.length > this.config.maxPlayers) {
       throw new RoomError("bad_player_count");
     }
+    if (room.seats.some(seat => seat.userId !== room.hostId && !seat.ready)) throw new RoomError("not_all_ready");
     room.game = createGame(
       room.seats.map(seat => seat.userId),
       this.config,
@@ -324,9 +364,15 @@ export class RoomManager extends EventEmitter {
     }
   }
 
+  /**
+   * 대기실 나가기. 앉아 있던 사람은 자리를 비우고 "스스로 나감"으로 기록한다 (자동 참가 안 함).
+   * 다시 들어오면 준비하지 않은 상태로 앉는다. 남의 준비는 그대로 둔다.
+   * 방장이 나가면 권한을 넘기고 모두의 준비를 끈다 (새 방장 아래에서 다시 준비한다).
+   */
   private leaveLobby(entry: RoomEntry, userId: string): void {
     const { room } = entry;
     const index = room.seats.findIndex(seat => seat.userId === userId);
+    if (index >= 0) entry.optedOut.add(userId);
     if (room.hostId !== userId) {
       if (index < 0) return;
       room.seats.splice(index, 1);
@@ -341,6 +387,7 @@ export class RoomManager extends EventEmitter {
       return;
     }
     room.hostId = heir.userId;
+    for (const seat of room.seats) seat.ready = false;
     this.emitChange(room);
   }
 
