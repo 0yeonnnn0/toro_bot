@@ -12,6 +12,11 @@ export const LIMIT_MIN = 5
 export const LIMIT_MAX = 12
 /** 아무도 없는 방을 끝내기까지의 시간(ms). 서버 LIMIT_CONFIG.emptyRoomMs 와 같게 둔다 (안내 문구용) */
 export const EMPTY_ROOM_MS = 300_000
+/** 단계별 제한 시간(ms). 서버 LIMIT_CONFIG.revealMs / betMs / hitStayMs / showdownMs 와 같게 둔다 (남은 시간 링·막대의 비율용) */
+export const REVEAL_MS = 20_000
+export const BET_MS = 45_000
+export const HIT_STAY_MS = 45_000
+export const SHOWDOWN_MS = 6_000
 
 export type Card = -1 | 1 | 2 | 3 | 4 | 5 | 6 | 7
 

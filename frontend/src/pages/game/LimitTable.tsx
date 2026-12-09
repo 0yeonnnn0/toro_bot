@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 import ConfirmDialog from './ConfirmDialog'
-import GameBoard, { GameDock } from './GameBoard'
+import GameScreen from './GameBoard'
 import { errorMessage, loginErrorMessage, outcomeMessage } from './labels'
 import Lobby from './Lobby'
 import type { MemberProfile, RoomView } from './types'
@@ -18,9 +19,9 @@ type ConfirmKind = 'leave' | 'end'
 
 function MessageScreen({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="lt-root">
+    <div className="lt-root lt-page-root">
       <div className="lt-panel lt-message">
-        <h1>{title}</h1>
+        <h1 className="lt-wordmark">{title}</h1>
         {children}
       </div>
     </div>
@@ -39,18 +40,29 @@ function LoginScreen({ code }: { code: string }) {
           {loginErrorMessage(loginError)}
         </p>
       )}
-      <a className="btn btn-primary" href={href}>
+      <a className="lt-btn is-primary" href={href}>
         {loginError ? '디스코드로 다시 로그인' : '디스코드로 로그인'}
       </a>
     </MessageScreen>
   )
 }
 
-/** 상단 제목 옆 정보: 게임 중이면 라운드와 기본 베팅, 아니면 대기실·방 코드 */
-function headerMeta(room: RoomView): string {
+/** 연결 안내 한 줄. 서버에 닿지 않는 것(network)이 실시간만 끊긴 것(polling)보다 심각하므로 먼저. 문제가 없으면 빈 글자 */
+function connectionNotice(connection: 'live' | 'polling', error: string | null): string {
+  if (error === 'network') return '서버와 연결이 불안정해요. 다시 연결하는 중이에요.'
+  if (connection === 'polling') return '실시간 연결이 끊겨 2초마다 새로 고치고 있어요.'
+  return ''
+}
+
+/** 상단 제목 옆 정보: 게임 중이면 라운드와 기본 베팅, 아니면 대기실. 방 코드는 휴대폰에서 숨긴다 */
+function HeaderMeta({ room }: { room: RoomView }) {
   const game = room.game
-  if (game && room.status !== 'lobby') return `${game.round}라운드 · 기본 ${game.ante}칩 · 방 ${room.code}`
-  return `대기실 · 방 ${room.code}`
+  return (
+    <span className="lt-round-meta">
+      {game && room.status !== 'lobby' ? `${game.round}라운드 · 기본 ${game.ante}칩` : '대기실'}
+      <span className="lt-code"> · 방 {room.code}</span>
+    </span>
+  )
 }
 
 function RoomScreen({ code }: { code: string }) {
@@ -60,6 +72,13 @@ function RoomScreen({ code }: { code: string }) {
   // 같은 버튼 연타로 요청이 두 번 나가지 않게 (상태가 다시 그려지기 전에도 막는다)
   const inFlight = useRef(false)
   const seconds = useCountdown(room?.deadline ?? null, clockOffset, receivedAt)
+  // 이 화면에서 대기실 → 게임 시작을 직접 봤는가 (그때만 첫 라운드 카드 돌리기를 재생한다. 새로고침으로 들어온 판은 생략)
+  const [lastStatus, setLastStatus] = useState(room?.status ?? null)
+  const [enteredFromLobby, setEnteredFromLobby] = useState(false)
+  if (room !== null && room.status !== lastStatus) {
+    setLastStatus(room.status)
+    if (lastStatus === 'lobby' && room.status === 'playing') setEnteredFromLobby(true)
+  }
 
   useEffect(() => {
     const previous = document.title
@@ -126,55 +145,53 @@ function RoomScreen({ code }: { code: string }) {
   const confirmValid = (confirm === 'leave' && canForfeit) || (confirm === 'end' && canEnd)
   if (confirm !== null && !confirmValid) setConfirm(null)
 
+  const inGame = game !== null && room.status !== 'lobby'
+
   return (
-    <div className="lt-root">
-      <header className="lt-header">
-        <div className="lt-wrap">
-          <div className="lt-header-inner">
-            <div className="lt-title">
-              <h1>한계선</h1>
-              <span className="lt-title-meta">{headerMeta(room)}</span>
-            </div>
-            <div className="lt-header-actions">
-              {canForfeit && (
-                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setConfirm('leave')}>
-                  나가기
-                </button>
-              )}
-              {canEnd && (
-                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setConfirm('end')}>
-                  게임 끝내기
-                </button>
-              )}
-            </div>
-          </div>
-          {connection === 'polling' && (
-            <p className="lt-notice" role="status">
-              실시간 연결이 끊겨 2초마다 새로 고치고 있어요.
-            </p>
+    <div className={cn('lt-root', inGame ? 'lt-game' : 'lt-page-root', inGame && !live && 'is-ended')}>
+      <header className="lt-top">
+        <div className="lt-brand">
+          <h1 className="lt-wordmark">한계선</h1>
+          <HeaderMeta room={room} />
+        </div>
+        <div className="lt-top-actions">
+          {canForfeit && (
+            <button type="button" className="lt-btn-quiet" disabled={busy} onClick={() => setConfirm('leave')}>
+              나가기
+            </button>
           )}
-          {error === 'network' && (
-            <p className="lt-notice" role="status">
-              서버와 연결이 불안정해요. 다시 연결하는 중이에요.
-            </p>
+          {canEnd && (
+            <button type="button" className="lt-btn-quiet" disabled={busy} onClick={() => setConfirm('end')}>
+              게임 끝내기
+            </button>
           )}
         </div>
       </header>
+      {/* 연결 안내는 한 줄만 (더 심각한 쪽). 게임 화면에서는 머리글 아래에 겹쳐 띄워 테이블 크기를 바꾸지 않는다 */}
+      <p className="lt-notice" role="status">
+        {connectionNotice(connection, error)}
+      </p>
 
-      <div className="lt-wrap lt-main">
-        {!live && (
-          <section className="lt-panel" role="status">
-            <p>{outcomeMessage(room.outcome, game !== null)}</p>
-          </section>
-        )}
-        {room.status === 'lobby' && <Lobby room={room} busy={busy} onAction={onAction} />}
-        {game && room.status !== 'lobby' && (
-          <GameBoard room={room} game={game} seconds={seconds} profileOf={profileOf} nameOf={nameOf} />
-        )}
-      </div>
-
-      {game && room.status === 'playing' && (
-        <GameDock game={game} busy={busy} seconds={seconds} nameOf={nameOf} onAction={onAction} />
+      {game !== null && inGame ? (
+        <GameScreen
+          room={room}
+          game={game}
+          enteredFromLobby={enteredFromLobby}
+          busy={busy}
+          seconds={seconds}
+          profileOf={profileOf}
+          nameOf={nameOf}
+          onAction={onAction}
+        />
+      ) : (
+        <div className="lt-page">
+          {!live && (
+            <section className="lt-panel" role="status">
+              <p>{outcomeMessage(room.outcome, game !== null)}</p>
+            </section>
+          )}
+          {room.status === 'lobby' && <Lobby room={room} busy={busy} onAction={onAction} />}
+        </div>
       )}
 
       <ConfirmDialog

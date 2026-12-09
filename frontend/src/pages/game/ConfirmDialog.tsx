@@ -37,10 +37,10 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, onCo
       </p>
       <p className="lt-dialog-message">{message}</p>
       <div className="lt-dialog-actions">
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+        <button type="button" className="lt-btn is-ghost" onClick={onCancel}>
           취소
         </button>
-        <button type="button" className="btn lt-danger" onClick={onConfirm}>
+        <button type="button" className="lt-btn is-danger" onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>

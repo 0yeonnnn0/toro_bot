@@ -3,6 +3,7 @@ import { useState } from 'react'
 import ConfirmDialog from './ConfirmDialog'
 import { MAX_PLAYERS, MIN_PLAYERS } from './labels'
 import { Avatar, Badge } from './parts'
+import { seatColor } from './table'
 import { AUTO_FORFEIT_TIMEOUTS, LIMIT_MAX, LIMIT_MIN, STARTING_CHIPS, type RoomView } from './types'
 
 interface LobbyProps {
@@ -47,9 +48,9 @@ export default function Lobby({ room, busy, onAction }: LobbyProps) {
           대기실 · 앉은 사람 {seats.length}/{MAX_PLAYERS}
         </h2>
         <ul className="lt-lobby-list">
-          {seats.map(seat => (
+          {seats.map((seat, index) => (
             <li key={seat.userId} className="lt-lobby-item">
-              <Avatar name={seat.displayName} url={seat.avatarUrl} />
+              <Avatar name={seat.displayName} url={seat.avatarUrl} color={seatColor(index)} />
               <span className="lt-seat-name">{seat.displayName}</span>
               {seat.userId === room.hostId && <Badge tone="accent">방장</Badge>}
               {seat.userId === me.userId && <Badge>나</Badge>}
@@ -66,19 +67,19 @@ export default function Lobby({ room, busy, onAction }: LobbyProps) {
           {me.seated ? (
             <button
               type="button"
-              className="btn btn-ghost"
+              className="lt-btn is-ghost"
               disabled={busy}
               onClick={() => (leaveClosesRoom ? setConfirmLeave(true) : onAction('leave'))}
             >
               자리에서 나가기
             </button>
           ) : (
-            <button type="button" className="btn btn-primary" disabled={busy || full} onClick={() => onAction('sit')}>
+            <button type="button" className="lt-btn is-primary" disabled={busy || full} onClick={() => onAction('sit')}>
               {full ? '자리가 다 찼어요' : '자리에 앉기'}
             </button>
           )}
           {me.isHost && (
-            <button type="button" className="btn btn-primary" disabled={busy || !canStart} onClick={() => onAction('start')}>
+            <button type="button" className="lt-btn is-primary" disabled={busy || !canStart} onClick={() => onAction('start')}>
               시작
             </button>
           )}
