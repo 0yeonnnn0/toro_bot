@@ -62,6 +62,7 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 
 - `player.ts` — 서버별 대기열·재생·이전 곡·자동 재생(볼륨 조절 없음, 원본 음량), 재생 기록 저장(`dashboard/music-logs.ts`)
 - `search.ts`·`autoplay.ts`·`stream.ts` — yt-dlp 검색(검색어 결과 10분 메모리 캐시)·추천, 임시 파일 다운로드. WebM/Opus 는 디코딩 없이 그대로 넘기고(`StreamType.WebmOpus`), 그 밖은 FFmpeg(libopus)로 Ogg/Opus 로 바꿔 넘긴다. JS Opus 인코더는 쓰지 않는다
+- `ytdlp.ts` — yt-dlp 는 반드시 `spawnYtdlp` 로 띄운다. 공통 인자 `--js-runtimes node:<process.execPath>` 로 유튜브 JS 챌린지를 node 로 푼다(yt-dlp 2025.11.12 이상, node 22 이상 필요)
 
 ### 공모전 (`src/contest/`)
 
@@ -104,7 +105,7 @@ NODE_ENV=development GAME_DEV_AUTH=1 DATABASE_URL="file:./dev-game.db" npx tsx s
 - `.env` — 비밀값과 설정 (커밋 금지). 템플릿은 `.env.example`
 - `data/` — `state.json`, `logs/`, `music-logs.json`, SQLite DB. git 과 Docker 빌드에서 제외
 - `prisma/schema.prisma` — 모델: `Contest*`, `WebSession`. 옛 모델 `Team`·`TeamMember`·`ActiveTeamSelection`·`TeamInvite`·`Conversation`·`ConversationMessage`·`Memo`·`TeamCalendarConnection`, enum `TeamRole` 은 2026-12-09 마이그레이션(`20261209150547_drop_legacy_team_tables`)으로 삭제했다(배포 시 자동 적용, 되돌릴 수 없음)
-- `Dockerfile` — frontend 빌드 → backend 빌드 → 운영 이미지(ffmpeg, yt-dlp, Codex CLI 포함). 시작할 때 `prisma migrate deploy`. yt-dlp 설치 줄은 `YTDLP_REFRESH` build-arg 에 묶여 있고, `deploy.yml` 이 main push·매주 월요일 03:00 UTC·수동 실행 때 실행 ID 를 넘겨 최신 yt-dlp 를 받는다
+- `Dockerfile` — frontend 빌드 → backend 빌드 → 운영 이미지(ffmpeg, yt-dlp, Codex CLI 포함). 시작할 때 `prisma migrate deploy`. yt-dlp 는 풀이 스크립트(`yt-dlp-ejs`)가 들어 있는 `yt-dlp[default]` 로 설치하고, 빌드 끝에서 node 런타임과 `yt-dlp-ejs` 인식을 확인한다. 설치 줄은 `YTDLP_REFRESH` build-arg 에 묶여 있고, `deploy.yml` 이 main push·매주 월요일 03:00 UTC·수동 실행 때 실행 ID 를 넘겨 최신 yt-dlp 를 받는다
 
 ## Coding guidelines
 

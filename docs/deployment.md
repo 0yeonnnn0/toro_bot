@@ -16,6 +16,7 @@ SQLite DB는 `./data:/app/data` 볼륨에 저장된다. Compose 파일은 `DATAB
 
 - `.github/workflows/deploy.yml` 은 main push 때, 매주 월요일 03:00 UTC(한국 12:00)에, Actions 화면의 "Run workflow"(수동) 때 `dusehd1/toro-bot:latest` 를 다시 빌드해 푸시한다.
 - `Dockerfile` 의 yt-dlp 설치 줄은 `ARG YTDLP_REFRESH` 에 묶여 있다. 워크플로가 실행마다 다른 값(`run_id-run_attempt`)을 넘기므로 이 줄은 빌드 캐시를 쓰지 않고 그때의 최신 yt-dlp 를 받는다. 지금 워크플로는 빌드 캐시(GHA cache)를 쓰지 않지만, 나중에 캐시를 켜도 yt-dlp 는 새로 받는다.
+- 설치는 `pip3 install ... "yt-dlp[default]"` 이다. `[default]` 에 유튜브 JS 챌린지 풀이 스크립트(`yt-dlp-ejs`)가 들어 있고, 앱은 모든 yt-dlp 호출에 `--js-runtimes node:<node 경로>` 를 붙여 이미지의 node 로 푼다(`src/bot/music/ytdlp.ts`). 빌드 끝에서 `yt-dlp -v --js-runtimes node` 출력에 `JS runtimes: node-…` 와 `yt_dlp_ejs-…` 가 없으면 빌드가 실패한다. yt-dlp 는 2025.11.12 이상, node 는 22 이상이어야 한다.
 - 로컬에서 직접 빌드할 때 최신 yt-dlp 를 받으려면 `docker compose build --build-arg YTDLP_REFRESH=$(date +%s)` 처럼 값을 바꿔 준다.
 - GitHub 는 저장소에 60일 동안 활동이 없으면 예약 실행(schedule)을 멈출 수 있다. 멈췄으면 Actions 화면에서 다시 켠다.
 
@@ -26,6 +27,7 @@ NAS 가 새 이미지를 자동으로 받는지는 저장소 밖(NAS 설정)이�
 docker ps --format '{{.Names}} {{.Image}}' | grep -i watchtower    # Watchtower 컨테이너가 떠 있는지
 tail -n 20 /volume1/docker/toro-bot/sync.log                        # nas-sync.sh 를 쓰면 최근 실행 기록
 docker exec toro-bot yt-dlp --version                               # 실제 쓰는 yt-dlp 버전 (주간 빌드 날짜 근처여야 함)
+docker exec toro-bot yt-dlp -v --js-runtimes node 2>&1 | grep -E 'JS runtimes|Optional libraries'  # node 런타임과 yt_dlp_ejs 가 보여야 함
 docker image inspect dusehd1/toro-bot:latest --format '{{.Created}}' # 받은 이미지 생성 시각
 ```
 

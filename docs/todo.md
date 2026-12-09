@@ -54,11 +54,23 @@
 - [ ] `/pause`·`/skip`·이전 곡·자동 재생이 그대로 되는지 확인한다. (`/volume` 은 지웠다)
 - [ ] 바꾸기 전후 `docker stats` CPU 를 비교한다.
 
-## yt-dlp 의 JS 런타임 경고 (2026-12-09 기록)
+## yt-dlp 의 JS 런타임 경고 (2026-12-09 기록, 같은 날 대응함)
 
-- 최신 yt-dlp(2026.12.06)로 로컬에서 받아 보니 "JS 런타임이 없으면 유튜브 추출은 지원 중단, 일부 포맷이 빠질 수 있다"는 경고가 나왔다. 기본으로 켜진 런타임은 deno 뿐이다.
-- 지금은 경고만 나고 Opus(251 등)·m4a 포맷이 목록에 있었고 Opus 파일을 받아 재생 경로까지 확인했다. 주간 재빌드로 최신 yt-dlp 를 받으므로, 언젠가 경고가 실패로 바뀔 수 있다.
-- 대응 후보(아직 안 함): 이미지에 있는 node 를 쓰도록 `--js-runtimes node` 를 넘기고, 풀이 스크립트가 들어 있는 `yt-dlp[default]`(yt-dlp-ejs 포함)로 설치한다. 자세한 건 yt-dlp 위키의 EJS 문서를 본다.
+- 최신 yt-dlp(2026.12.06)로 로컬에서 받아 보니 "JS 런타임이 없으면 유튜브 추출은 지원 중단, 일부 포맷이 빠질 수 있다"는 경고가 나왔다. 기본으로 켜진 런타임은 deno 뿐이다. (봇은 `--no-warnings` 를 넘겨서 로그에는 안 보였다)
+- 대응함:
+  - `Dockerfile` 은 `yt-dlp[default]` 로 설치한다. 이 묶음에 풀이 스크립트 패키지 `yt-dlp-ejs` 가 들어 있다. 빌드 끝에서 `yt-dlp -v --js-runtimes node` 출력에 `JS runtimes: node-…` 와 `yt_dlp_ejs-…` 가 없으면 빌드를 멈춘다.
+  - 모든 yt-dlp 호출은 `src/bot/music/ytdlp.ts` 의 `spawnYtdlp` 로만 띄우고, 앞에 `--js-runtimes node:<process.execPath>` 를 붙인다. 테스트(`ytdlp.test.ts`)가 호출마다 붙는지, 다른 곳에서 yt-dlp 를 직접 띄우지 않는지 확인한다.
+  - yt-dlp 최소 버전은 2025.11.12(이 옵션이 생긴 버전), node 는 22 이상이다. 낮은 yt-dlp 는 `no such option: --js-runtimes` 로 바로 실패한다(2025.10.22 로 확인). 옛 버전과 맞출 방법은 문서에 없다.
+- 확인 결과 (2026-12-09, Mac 로컬, `uvx --from 'yt-dlp[default]'` 2026.12.06 + node 24):
+  - 옵션 없이: 위 경고가 나온다. 포맷 목록에 Opus 249·250·251, m4a 139·140 은 있었다.
+  - `--js-runtimes node`: 경고가 없어지고 `[jsc:node] Solving JS challenges using node` 가 나온다. 풀이 스크립트는 `source: python package`(원격으로 받지 않음). 포맷 목록은 같고 18(mp4 영상+음성)이 하나 더 나왔다. 251(webm/opus)을 받았다.
+  - `yt-dlp-ejs` 없이(`yt-dlp` 만 설치) node 만 켜면 "challenge solving failed" 경고가 난다. 그래서 `[default]` 가 필요하다.
+  - 저장소의 `searchTracks`(URL·검색어)와 `downloadAudio` 를 tsx 로 실제 실행해 결과와 WebM/Opus 파일(`webm-opus` 재생 방식)을 확인했다.
+- 아직 확인 못 함: Docker 이미지 안에서의 빌드·실행(로컬 Docker 데몬이 꺼져 있었다). 다음 배포 뒤 아래로 확인한다.
+
+  ```bash
+  docker exec toro-bot yt-dlp -v --js-runtimes node 2>&1 | grep -E 'JS runtimes|Optional libraries'
+  ```
 
 ## Docker 이미지 정리 후보 (음악 작업 때 같이)
 
