@@ -11,7 +11,6 @@ import {
 import type { VoiceBasedChannel } from "discord.js";
 import { addMusicLog } from "../../dashboard/music-logs";
 import { parseArtist, normTitle, parseDurationStr, LEAVE_TIMEOUT, trackThumbnailUrl } from "./utils";
-import { searchTracks } from "./search";
 import { autoplayNext } from "./autoplay";
 import { downloadAudio, createAudioStreamFromFile, cleanupFile } from "./stream";
 
@@ -77,18 +76,6 @@ function prefetchNext(guildId: string): void {
 }
 
 // ── Public API ──
-
-export async function playTrack(
-  channel: VoiceBasedChannel,
-  query: string,
-  requestedBy: string,
-): Promise<{ track: Track; position: number }> {
-  const tracks = await searchTracks(query, requestedBy, 1);
-  if (tracks.length === 0) throw new Error("노래를 찾을 수 없어");
-  const track = tracks[0];
-  const position = await playTrackDirect(channel, track);
-  return { track, position };
-}
 
 export function skip(guildId: string): Track | null {
   const queue = queues.get(guildId);
@@ -227,10 +214,6 @@ export async function triggerAutoplayNow(guildId: string): Promise<void> {
   if (!queue || !queue.autoplay || queue.tracks.length === 0) return;
   const current = queue.tracks[0];
   await autoplayNext(guildId, current);
-}
-
-export function isPlaying(guildId: string): boolean {
-  return queues.get(guildId)?.playing || false;
 }
 
 export function isPaused(guildId: string): boolean {

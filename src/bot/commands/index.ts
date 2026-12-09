@@ -16,7 +16,6 @@ import {
   handleAutoplay, handleRemove,
 } from "./music";
 
-export { commands } from "./definitions";
 export { handleMusicButton } from "./music";
 
 // ── Register Commands ──
@@ -103,9 +102,4 @@ export async function handleInteraction(interaction: ChatInputCommandInteraction
       await handleAutoplay(interaction);
       break;
   }
-}
-
-// ── Autocomplete ──
-export async function handleAutocomplete(interaction: any): Promise<void> {
-  await interaction.respond([]);
 }

@@ -732,13 +732,6 @@ input[type="range"] {
   .login-box { padding: var(--space-6) var(--space-4); }
 }
 
-/* ═══════ Command Center ═══════ */
-.command-center {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
 /* ═══════ Login ═══════ */
 .login-wrap {
   display: flex;
