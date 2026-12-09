@@ -6,7 +6,7 @@ vi.mock("../draw", () => ({
 
 import { MessageFlags } from "discord.js";
 import { generateImage } from "../draw";
-import { formatSayReplyContent, handleDraw } from "./media";
+import { handleDraw } from "./media";
 
 function fakeDrawInteraction(prompt = "고양이") {
   return {
@@ -49,21 +49,5 @@ describe("/draw command", () => {
     });
     expect(interaction.deleteReply).toHaveBeenCalled();
     expect(interaction.editReply).not.toHaveBeenCalled();
-  });
-});
-
-describe("/say command", () => {
-  it("includes the original message with the AI reply", () => {
-    const content = formatSayReplyContent("오늘 어때?", "좋다냥");
-
-    expect(content).toContain("**원본 메시지**\n오늘 어때?");
-    expect(content).toContain("**토로 답변**\n좋다냥");
-  });
-
-  it("keeps Discord reply content under the 2000 character limit", () => {
-    const content = formatSayReplyContent("a".repeat(1200), "b".repeat(1200));
-
-    expect(content.length).toBeLessThanOrEqual(2000);
-    expect(content.endsWith("…")).toBe(true);
   });
 });

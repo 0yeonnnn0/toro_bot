@@ -1,12 +1,11 @@
 {
-  "name": "TORO Chat",
+  "name": "TORO",
   "short_name": "TORO",
-  "description": "TORO AI 챗봇",
-  "start_url": "/chat",
+  "description": "TORO 디스코드 봇의 음악 기록·한계선 게임·관리 화면",
+  "start_url": "/music",
   "display": "standalone",
   "background_color": "#060810",
   "theme_color": "#060810",
-  "orientation": "portrait",
   "icons": [
     {
       "src": "/icon-192.png",

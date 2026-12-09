@@ -34,6 +34,10 @@ export async function handleHelp(interaction: ChatInputCommandInteraction): Prom
         value: "`/공모전 시작` · `중지` · `상태` — 현재 채널·스레드의 공모전 알림 관리",
       },
       {
+        name: "🃏 웹 카드 게임",
+        value: "`/게임 종류:한계선` — 이 채널에 한계선 방을 열고 참가 링크 공유 (2~5명)",
+      },
+      {
         name: "⚙️ 채널 설정",
         value: [
           "`/status` — 봇 상태 확인",

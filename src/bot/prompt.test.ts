@@ -1,57 +1,26 @@
 import { describe, it, expect } from "vitest";
-import { getPresets, getPreset, getActivePresetId, setActivePreset, getActivePrompt, buildPromptWithCustom } from "./prompt";
+import DEFAULT_PRESETS from "./prompt/default-presets";
+import { buildPromptWithCustom } from "./prompt";
 
-describe("prompt presets", () => {
+describe("prompt persona", () => {
   it("exposes only the fixed TORO persona", () => {
-    const presets = getPresets();
-    expect(presets.map(p => p.id)).toEqual(["neko"]);
-    expect(getPreset("yeonnnn")).toBeNull();
-    expect(getPreset("youngjun")).toBeNull();
+    expect(Object.keys(DEFAULT_PRESETS)).toEqual(["neko"]);
+    expect(DEFAULT_PRESETS.neko.name).toBe("TORO");
+    expect(DEFAULT_PRESETS).not.toHaveProperty("yeonnnn");
+    expect(DEFAULT_PRESETS).not.toHaveProperty("youngjun");
   });
 
-  it("should get a preset by id", () => {
-    const neko = getPreset("neko");
-    expect(neko).toBeTruthy();
-    expect(neko!.name).toBe("TORO");
-    expect(neko!.prompt).toContain("TORO");
-  });
-
-  it("should return null for unknown preset", () => {
-    expect(getPreset("nonexistent")).toBeNull();
-  });
-
-  it("should have active preset id", () => {
-    const id = getActivePresetId();
-    expect(typeof id).toBe("string");
-  });
-
-  it("should build prompt for owner", () => {
+  it("builds the same TORO prompt for every user", () => {
     const originalOwner = process.env.OWNER_ID;
     process.env.OWNER_ID = "test-owner-123";
-    const prompt = buildPromptWithCustom("test-owner-123");
-    expect(prompt).toContain("TORO");
-    process.env.OWNER_ID = originalOwner;
-  });
-
-  it("should build prompt for regular user", () => {
-    const prompt = buildPromptWithCustom("some-random-user");
-    expect(prompt).toContain("TORO");
-  });
-
-  it("should keep active preset fixed to neko", () => {
-    const result = setActivePreset("yeonnnn");
-    expect(result).toBe(false);
-    expect(getActivePresetId()).toBe("neko");
-  });
-
-  it("should fail to switch to nonexistent preset", () => {
-    const result = setActivePreset("doesnt-exist");
-    expect(result).toBe(false);
-  });
-
-  it("getActivePrompt should return current preset prompt", () => {
-    const prompt = getActivePrompt();
-    expect(typeof prompt).toBe("string");
-    expect(prompt.length).toBeGreaterThan(0);
+    try {
+      const ownerPrompt = buildPromptWithCustom("test-owner-123");
+      const userPrompt = buildPromptWithCustom("some-random-user");
+      expect(ownerPrompt).toContain("TORO");
+      expect(userPrompt).toBe(ownerPrompt);
+    } finally {
+      if (originalOwner === undefined) delete process.env.OWNER_ID;
+      else process.env.OWNER_ID = originalOwner;
+    }
   });
 });

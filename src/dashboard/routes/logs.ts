@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { readLogs, listLogDates } from "../../shared/log-store";
-import { getMusicLogs, getMusicStats } from "../music-logs";
 
+// 관리자 전용 로그 API (/api/admin 아래에 마운트됨)
 const router = Router();
 
 router.get("/logs", (req: Request, res: Response) => {
@@ -14,17 +14,6 @@ router.get("/logs", (req: Request, res: Response) => {
 
 router.get("/log-dates", (_req: Request, res: Response) => {
   res.json(listLogDates());
-});
-
-
-// Music logs (public)
-router.get("/music-logs", (req: Request, res: Response) => {
-  const limit = parseInt(req.query.limit as string || "100");
-  res.json(getMusicLogs(limit));
-});
-
-router.get("/music-logs/stats", (_req: Request, res: Response) => {
-  res.json(getMusicStats());
 });
 
 export default router;

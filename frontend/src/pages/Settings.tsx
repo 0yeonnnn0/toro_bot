@@ -25,16 +25,16 @@ export default function Settings() {
   const [editingKeys, setEditingKeys] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    fetch('/api/config').then(r => r.json()).then(d => {
+    fetch('/api/admin/config').then(r => r.json()).then(d => {
       setProvider(d.aiProvider || 'codex')
       setModel(d.model || 'codex-cli-default')
       setImageRecognition(d.imageRecognition ?? true)
     }).catch(() => toast.error('설정 로드 실패'))
-    fetch('/api/keys').then(r => r.json()).then(setApiKeys).catch(() => {})
+    fetch('/api/admin/keys').then(r => r.json()).then(setApiKeys).catch(() => {})
   }, [])
 
   const saveModel = async () => {
-    const res = await fetch('/api/config', {
+    const res = await fetch('/api/admin/config', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ aiProvider: provider, model, imageRecognition }),
@@ -46,7 +46,7 @@ export default function Settings() {
   const saveKeys = async () => {
     const updates = Object.fromEntries(Object.entries(editingKeys).filter(([, value]) => value))
     if (Object.keys(updates).length === 0) return toast('변경된 키가 없습니다')
-    const res = await fetch('/api/keys', {
+    const res = await fetch('/api/admin/keys', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
@@ -54,7 +54,7 @@ export default function Settings() {
     if (!res.ok) return toast.error('저장 실패')
     toast.success('키 저장 완료')
     setEditingKeys({})
-    setApiKeys(await fetch('/api/keys').then(r => r.json()))
+    setApiKeys(await fetch('/api/admin/keys').then(r => r.json()))
   }
 
   const models = MODEL_OPTIONS[provider] || []
@@ -98,7 +98,7 @@ export default function Settings() {
           <div className="model-info-item"><span className="model-info-label">Memory</span><span className="model-info-value">최근 Discord 대화만 요청 시 조회</span><span className="model-info-badge fixed">일회성</span></div>
           <div className="model-info-item"><span className="model-info-label">Persona</span><span className="model-info-value">TORO 단일 말투</span><span className="model-info-badge fixed">고정</span></div>
         </div>
-        <p className="form-hint">프리셋, 오늘의 NPC, RAG, 사용자 프로필, 공개 웹 채팅은 비활성화되어 있습니다.</p>
+        <p className="form-hint">프리셋, 오늘의 NPC, 사용자 프로필, 공개 웹 채팅은 비활성화되어 있습니다.</p>
       </div>
 
       <div className="panel">

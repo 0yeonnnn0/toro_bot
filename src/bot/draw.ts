@@ -2,21 +2,10 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { spawn } from "child_process";
-import OpenAI from "openai";
 import { AttachmentBuilder } from "discord.js";
-import { state } from "../shared/state";
-
-let openai: OpenAI | null = null;
-
-function getOpenAI(): OpenAI {
-  if (!openai) {
-    openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || "" });
-  }
-  return openai;
-}
 
 export type ImageModel = "flash" | "pro";
-export type ImageProvider = "codex" | "openai" | "google";
+export type ImageProvider = "codex";
 
 const IMAGE_REQUEST_RE = /(그림|이미지|일러스트|사진|짤|캐릭터|프로필|배경화면|포스터|로고).*(그려|그리|만들|생성|뽑|제작|draw|generate|create)|(그려줘|그려 줄래|draw me|make me an image|generate an image)/i;
 const VECTOR_OR_CODE_RE = /(svg|벡터|vector|html|코드|마크업|다이어그램|diagram|mermaid|ascii|아스키)/i;
@@ -36,28 +25,6 @@ export function extractImagePrompt(text: string): string {
     .replace(/(그려줘|만들어줘|생성해줘|draw|generate|create)/gi, "")
     .replace(/\s+/g, " ")
     .trim() || text.trim();
-}
-
-function imageModelName(): string {
-  return process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5";
-}
-
-function googleImageModelName(): string {
-  return process.env.GOOGLE_IMAGE_MODEL || "gemini-2.5-flash-image-preview";
-}
-
-function googleApiKey(): string {
-  return state.config.googleApiKey || process.env.GOOGLE_API_KEY || "";
-}
-
-function imageQuality(quality: ImageModel): "low" | "high" {
-  return quality === "pro" ? "high" : "low";
-}
-
-let lastImageFailureSummary = "";
-
-export function getLastImageFailureSummary(): string {
-  return lastImageFailureSummary;
 }
 
 function summarizeError(err: unknown): string {
@@ -233,75 +200,17 @@ async function tryGenerateWithCodex(prompt: string, quality: ImageModel): Promis
   }
 }
 
-
-async function tryGenerateWithOpenAI(prompt: string, quality: ImageModel): Promise<AttachmentBuilder | null> {
-  if (!process.env.OPENAI_API_KEY) return null;
-
-  const response = await getOpenAI().images.generate({
-    model: imageModelName(),
-    prompt,
-    n: 1,
-    size: "1024x1024",
-    quality: imageQuality(quality),
-    output_format: "png",
-  });
-
-  const image = response.data?.[0];
-  if (!image?.b64_json) return null;
-
-  const buffer = Buffer.from(image.b64_json, "base64");
-  return new AttachmentBuilder(buffer, { name: "toro-art.png" });
-}
-
-async function tryGenerateWithGoogle(prompt: string, quality: ImageModel): Promise<AttachmentBuilder | null> {
-  const key = googleApiKey();
-  if (!key) return null;
-
-  const model = googleImageModelName();
-  const qualityHint = quality === "pro" ? "high detail, polished composition" : "fast draft, clear composition";
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: `${prompt}\n\nCreate one original image. Style/quality: ${qualityHint}.` }] }],
-      generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
-    }),
-  });
-
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(`Google image generation failed (${response.status}): ${body.slice(0, 500)}`);
-  }
-
-  const data = await response.json() as any;
-  const parts = data?.candidates?.[0]?.content?.parts ?? [];
-  const imagePart = parts.find((part: any) => part?.inlineData?.data || part?.inline_data?.data);
-  const inline = imagePart?.inlineData ?? imagePart?.inline_data;
-  if (!inline?.data) return null;
-
-  const mimeType = inline.mimeType || inline.mime_type || "image/png";
-  const ext = mimeType.includes("jpeg") || mimeType.includes("jpg") ? "jpg" : mimeType.includes("webp") ? "webp" : "png";
-  const buffer = Buffer.from(inline.data, "base64");
-  if (buffer.length === 0) return null;
-  return new AttachmentBuilder(buffer, { name: `toro-art.${ext}` });
-}
-
 export async function generateImage(
   prompt: string,
   quality: ImageModel = "flash"
 ): Promise<{ attachment: AttachmentBuilder; usedModel: ImageModel; provider: ImageProvider } | null> {
-  const failures: string[] = [];
-  lastImageFailureSummary = "";
-
   try {
     const attachment = await tryGenerateWithCodex(prompt, quality);
     if (attachment) return { attachment, usedModel: quality, provider: "codex" };
   } catch (err) {
     const msg = summarizeError(err);
-    failures.push(`Codex: ${msg}`);
-    console.warn(`[Image] Codex generation failed; stopping without image API fallback: ${msg.slice(0, 160)}`);
+    console.warn(`[Image] Codex generation failed: ${msg.slice(0, 160)}`);
   }
 
-  lastImageFailureSummary = failures.join(" / ");
   return null;
 }

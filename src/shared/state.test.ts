@@ -30,7 +30,6 @@ describe("state", () => {
       triggerReason: "mention",
       botReply: null,
       responseTime: 100,
-      ragHits: 0,
       error: null,
       model: "test-model",
     });

@@ -16,10 +16,9 @@ export interface LogEntry {
   author: string;
   content: string;
   botReplied: boolean;
-  triggerReason: "mention" | "random" | null;
+  triggerReason: "mention" | null;
   botReply: string | null;
   responseTime: number | null;
-  ragHits: number;
   error: string | null;
   model: string | null;
 }
@@ -37,26 +36,11 @@ export interface ErrorEntry {
   detail: string;
 }
 
-export type ReplyMode = "auto" | "interval" | "mute";
-
 export interface Config {
-  replyChance: number;
   aiProvider: string;
   model: string;
-  replyMode: ReplyMode;
-  judgeInterval: number;    // interval 모드: 타이머 (초)
-  judgeThreshold: number;   // interval 모드: 메시지 수
-  judgePrompt: string;      // auto 모드: AI 판단 프롬프트
-  // 웹 채팅 설정
-  webShowNickname: boolean;    // AI에게 닉네임 포함해서 보내기
-  webSystemPrompt: string;     // 웹 채팅 전용 추가 프롬프트
   // 이미지 인식
   imageRecognition: boolean;
-  // 대화 수집
-  passiveLogging: boolean;  // 멘션 아닌 메시지도 로그/RAG/통계 수집
-  // 임베딩 모델
-  embeddingProvider: "google" | "openai";
-  embeddingModel: string;
   // API 키 (웹에서 관리, .env fallback)
   googleApiKey?: string;
   openaiApiKey?: string;
@@ -100,24 +84,9 @@ const resolvedModel = migrateLegacyChatDefault
 
 export const state: State = {
   config: {
-    replyChance: saved?.config?.replyChance ?? 0.08,
     aiProvider: resolvedAiProvider,
     model: resolvedModel,
-    replyMode: saved?.config?.replyMode ?? "auto",
-    judgeInterval: saved?.config?.judgeInterval ?? 120,
-    judgeThreshold: saved?.config?.judgeThreshold ?? 5,
-    judgePrompt: saved?.config?.judgePrompt ?? "",
-    webShowNickname: saved?.config?.webShowNickname ?? false,
-    webSystemPrompt: saved?.config?.webSystemPrompt ?? "",
     imageRecognition: saved?.config?.imageRecognition ?? true,
-    passiveLogging: saved?.config?.passiveLogging ?? true,
-    embeddingProvider: (saved?.config?.embeddingProvider as "google" | "openai" | undefined) ?? (process.env.EMBEDDING_PROVIDER as "google" | "openai" | undefined) ?? "google",
-    embeddingModel: (() => {
-      const m = saved?.config?.embeddingModel;
-      if (m && m !== "text-embedding-004") return m;
-      const provider = (saved?.config?.embeddingProvider as "google" | "openai" | undefined) ?? (process.env.EMBEDDING_PROVIDER as "google" | "openai" | undefined) ?? "google";
-      return process.env.EMBEDDING_MODEL || (provider === "openai" ? "text-embedding-3-small" : "gemini-embedding-001");
-    })(),
     googleApiKey: saved?.config?.googleApiKey ?? (process.env.GOOGLE_API_KEY || ""),
     openaiApiKey: saved?.config?.openaiApiKey ?? (process.env.OPENAI_API_KEY || ""),
     anthropicApiKey: saved?.config?.anthropicApiKey ?? (process.env.ANTHROPIC_API_KEY || ""),

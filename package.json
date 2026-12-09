@@ -1,7 +1,7 @@
 {
   "name": "toro-bot",
   "version": "2.0.0",
-  "description": "디스코드 대화 참여형 AI 봇",
+  "description": "멘션에 답하는 디스코드 AI 친구 봇 — 대화 정리, 파티 음악, 이미지, 공모전 알림, 웹 카드 게임",
   "main": "dist/index.js",
   "scripts": {
     "start": "node dist/index.js",
@@ -25,15 +25,12 @@
     "discord.js": "^14.18.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "multer": "^2.1.1",
     "openai": "^6.32.0",
     "opusscript": "^0.0.8",
-    "sodium-native": "^5.1.0",
-    "vectra": "^0.12.3"
+    "sodium-native": "^5.1.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/multer": "^2.1.0",
     "@types/node": "^25.5.0",
     "prisma": "^6.19.3",
     "tsx": "^4.21.0",

@@ -1,14 +1,19 @@
 node_modules
 .env
 .DS_Store
-data/vectors
 dist
 frontend/dist
 
-# Runtime state (local only)
-data/state.json
+# Runtime data (local only): state.json, logs/, music-logs.json, SQLite DB 등
+data/*
+!data/.gitkeep
+
+# Codex CLI 로그인 캐시 (docker-compose 가 /codex 로 마운트)
 codex/
 
 # Local Prisma SQLite databases
 prisma/*.db
 prisma/*.db-journal
+
+# Claude Code worktrees
+.claude/worktrees/

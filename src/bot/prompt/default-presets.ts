@@ -26,10 +26,6 @@ export const DEFAULT_PRESETS: Record<string, Preset> = {
 - 다른 캐릭터나 오늘의 NPC로 변신하지 않는다냥.
 - 사용자 취향, 관계, 개인정보를 장기 기억한다고 주장하지 않는다냥.
 - 근거 없이 사실이나 이전 대화를 만들어내지 않는다냥.`,
-    ownerSuffix: "",
-    userSuffix: "",
-    enabled: true,
-    voice: "kore",
   },
 };
 

@@ -9,6 +9,15 @@ describe("registered Discord commands", () => {
     expect(contest?.options?.map(option => option.name)).toEqual(["시작", "중지", "상태"]);
   });
 
+  it("registers /게임 with the 한계선 choice", () => {
+    const game = commands.find(command => command.name === "게임")?.toJSON();
+
+    expect(game).toBeDefined();
+    const kind = game?.options?.find(option => option.name === "종류");
+    expect(kind?.required).toBe(true);
+    expect(kind && "choices" in kind ? kind.choices : undefined).toEqual([{ name: "한계선", value: "limit" }]);
+  });
+
   it("uses mentions as the only direct AI question entrypoint", () => {
     const names = commands.map(command => command.name);
 

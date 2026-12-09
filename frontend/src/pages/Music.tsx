@@ -74,7 +74,7 @@ export default function Music({ editable = false }: { editable?: boolean }) {
       setQueueDetail(null)
       return
     }
-    fetch(`/api/music/queues/${guildId}`)
+    fetch(`/api/admin/music/queues/${guildId}`)
       .then(r => r.ok ? r.json() : null)
       .then(setQueueDetail)
       .catch(() => setQueueDetail(null))
@@ -84,7 +84,7 @@ export default function Music({ editable = false }: { editable?: boolean }) {
     fetch('/api/music-logs?limit=500').then(r => r.json()).then(setLogs).catch(() => {})
     fetch('/api/music-logs/stats').then(r => r.json()).then(setStats).catch(() => {})
     if (editable) {
-      fetch('/api/music/queues')
+      fetch('/api/admin/music/queues')
         .then(r => r.ok ? r.json() : [])
         .then((items: ActiveQueueSummary[]) => {
           setQueues(items)
@@ -129,7 +129,7 @@ export default function Music({ editable = false }: { editable?: boolean }) {
   const addTrack = async () => {
     const query = addQuery.trim()
     if (!query) return
-    await updatePlaylist(() => fetch(`/api/music/queues/${selectedGuildId}/tracks`, {
+    await updatePlaylist(() => fetch(`/api/admin/music/queues/${selectedGuildId}/tracks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query }),
@@ -137,15 +137,15 @@ export default function Music({ editable = false }: { editable?: boolean }) {
     setAddQuery('')
   }
 
-  const moveQueuedTrack = (from: number, to: number) => updatePlaylist(() => fetch(`/api/music/queues/${selectedGuildId}/tracks/move`, {
+  const moveQueuedTrack = (from: number, to: number) => updatePlaylist(() => fetch(`/api/admin/music/queues/${selectedGuildId}/tracks/move`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ from, to }),
   }), '순서를 바꿨어요')
 
-  const removeQueuedTrack = (index: number) => updatePlaylist(() => fetch(`/api/music/queues/${selectedGuildId}/tracks/${index}`, { method: 'DELETE' }), '곡을 제거했어요')
+  const removeQueuedTrack = (index: number) => updatePlaylist(() => fetch(`/api/admin/music/queues/${selectedGuildId}/tracks/${index}`, { method: 'DELETE' }), '곡을 제거했어요')
 
-  const setAutoplayMode = (genre: string) => updatePlaylist(() => fetch(`/api/music/queues/${selectedGuildId}/autoplay`, {
+  const setAutoplayMode = (genre: string) => updatePlaylist(() => fetch(`/api/admin/music/queues/${selectedGuildId}/autoplay`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ genre }),

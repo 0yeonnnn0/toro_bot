@@ -1,10 +1,13 @@
 import { Client, GatewayIntentBits, ChatInputCommandInteraction, ActivityType, MessageFlags, type InteractionReplyOptions } from "discord.js";
-import { state, addEvent, addError } from "../shared/state";
-import { registerCommands, handleInteraction, handleAutocomplete, handleMusicButton } from "./commands";
+import { addEvent, addError } from "../shared/state";
+import { registerCommands, handleInteraction, handleMusicButton } from "./commands";
 import { stop as musicStop, setActivityCallback } from "./music";
 import { setupMessageHandler } from "./message-handler";
 import { handleContestButton } from "../contest/interaction";
 import { startContestNotifier } from "../contest/notifier";
+import { createDiscordMemberLookup } from "../games/membership";
+import { limitRooms, setMemberLookup } from "../games/registry";
+import { attachAnnouncer } from "../games/announcer";
 
 export const client = new Client({
   intents: [
@@ -20,6 +23,11 @@ export const client = new Client({
 client.once("ready", async () => {
   console.log(`봇 로그인 완료: ${client.user!.tag}`);
   addEvent("bot_ready", `${client.user!.tag} — ${client.guilds.cache.size}개 서버`);
+
+  // 게임 방 입장 시 방을 만든 서버의 멤버인지 봇이 직접 확인한다
+  setMemberLookup(createDiscordMemberLookup(client));
+  // 방 상태가 바뀌면 채널 안내 메시지를 고치고, 판이 끝나면 순위를 올린다 (ready는 once라 한 번만 붙는다)
+  attachAnnouncer(limitRooms, client);
 
   // 음악 재생 상태 → Discord activity 연결
   setActivityCallback((title) => {
@@ -38,10 +46,6 @@ client.once("ready", async () => {
 
 // 슬래시 커맨드 핸들러
 client.on("interactionCreate", async (interaction) => {
-  if (interaction.isAutocomplete()) {
-    await handleAutocomplete(interaction);
-    return;
-  }
   if (interaction.isChatInputCommand()) {
     try {
       await handleInteraction(interaction as ChatInputCommandInteraction);

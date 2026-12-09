@@ -1,7 +1,6 @@
 export type { Track, GuildQueue } from "./player";
 export {
   setActivityCallback,
-  playTrack,
   playTrackDirect,
   skip,
   prev,
@@ -18,9 +17,7 @@ export {
   setVolume,
   getVolume,
   triggerAutoplayNow,
-  isPlaying,
   isPaused,
-  disconnect,
 } from "./player";
 export { searchTracks } from "./search";
 export { parseArtist } from "./utils";

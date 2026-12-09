@@ -17,6 +17,14 @@ export const commands = [
     .addSubcommand(opt => opt.setName("상태").setDescription("이곳의 공모전 알림 상태 확인")),
 
   new SlashCommandBuilder()
+    .setName("게임")
+    .setDescription("이 채널에 웹 카드 게임 방 열기")
+    .addStringOption(opt =>
+      opt.setName("종류").setDescription("할 게임").setRequired(true)
+        .addChoices({ name: "한계선", value: "limit" })
+    ),
+
+  new SlashCommandBuilder()
     .setName("mute")
     .setDescription("현재 채널에서 TORO 멘션 응답 잠시 끄기/다시 켜기")
     .addIntegerOption(opt =>
@@ -84,7 +92,7 @@ export const commands = [
     .setName("volume")
     .setDescription("볼륨 조절 (0~100)")
     .addIntegerOption(opt =>
-      opt.setName("level").setDescription("볼륨 (0~100, 기본 50)").setMinValue(0).setMaxValue(100)
+      opt.setName("level").setDescription("볼륨 (0~100, 기본 30 · 비우면 현재 볼륨)").setMinValue(0).setMaxValue(100)
     ),
 
   new SlashCommandBuilder()

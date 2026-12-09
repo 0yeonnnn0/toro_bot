@@ -59,11 +59,6 @@ export function listLogDates(): string[] {
   }
 }
 
-// ── Today's count ──
-export function todayLogCount(): number {
-  return readLogs(dateStr()).length;
-}
-
 // ── Migrate: move existing in-memory logs to files ──
 export function migrateLogs(logs: LogEntry[]): void {
   if (logs.length === 0) return;
