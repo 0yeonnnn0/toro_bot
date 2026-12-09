@@ -1,10 +1,10 @@
-import { spawn } from "child_process";
+import { spawnYtdlp } from "./ytdlp";
 import type { Track } from "./player";
 import { cleanYoutubeUrl, formatDuration, MAX_DURATION_SEC, trackThumbnailUrl } from "./utils";
 
 export function ytdlpGetInfo(url: string): Promise<{ title: string; url: string; duration: number; thumbnail: string } | null> {
   return new Promise((resolve) => {
-    const proc = spawn("yt-dlp", [
+    const proc = spawnYtdlp([
       "--print", "%(title)s\t%(id)s\t%(duration)s\t%(thumbnail)s",
       "--no-warnings", "--quiet", "--no-playlist",
       url,
@@ -82,7 +82,7 @@ function runYtdlpSearch(query: string, limit: number): Promise<{ ok: boolean; hi
       resolve(result);
     };
     const fetchCount = Math.min(limit + 5, 20);
-    const proc = spawn("yt-dlp", [
+    const proc = spawnYtdlp([
       `ytsearch${fetchCount}:${query}`,
       "--flat-playlist",
       "--print", "%(title)s\t%(id)s\t%(duration)s\t%(thumbnail)s",

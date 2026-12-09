@@ -3,6 +3,7 @@ import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 import os from "os";
+import { spawnYtdlp } from "./ytdlp";
 
 const TEMP_DIR = path.join(os.tmpdir(), "toro-audio");
 const DOWNLOAD_TIMEOUT_MS = 30000;
@@ -82,7 +83,7 @@ export function downloadAudio(url: string): Promise<DownloadedAudio> {
     let settled = false;
     let stdout = "";
     // --print 의 after_move 단계는 다운로드가 끝난 뒤 실행되므로 --simulate 로 바뀌지 않는다
-    const proc = spawn("yt-dlp", [
+    const proc = spawnYtdlp([
       "-f", "bestaudio[acodec=opus]/bestaudio",
       "-o", outputTemplate,
       "--print", `after_move:%(filepath)s${PRINT_SEPARATOR}%(acodec)s${PRINT_SEPARATOR}%(ext)s`,
