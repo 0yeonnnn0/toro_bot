@@ -50,29 +50,25 @@ gh pr create --base develop        # develop으로 PR
 - `src/index.ts` — entrypoint; boots the Discord bot and dashboard server
 - `src/bot/client.ts` — Discord message handler, auto-participation logic (auto/interval/mute modes), mention handling, image extraction
 - `src/bot/ai.ts` — multi-provider AI calls (Anthropic/OpenAI/Google) with automatic fallback to `gemma-3-27b-it` on rate limits; exports `getReply()`, `judgeAndReply()`, `callAI()`
-- `src/bot/commands/` — slash command definitions and handlers (`/draw`, `/say`, `/summary`, `/mute`, `/내정보`, `/status`, 팀, 캘린더, 음악)
-- `src/bot/prompt.ts` — preset system; loads/saves presets from `data/presets.json`; builds system prompt with owner/user suffix based on `OWNER_ID`
+- `src/bot/commands/` — slash command definitions and handlers (`/help`, `/status`, `/summary`, `/draw`, `/mute`, `/mutestatus`, `/공모전`, `/게임`, 음악)
+- `src/bot/prompt/` — fixed single TORO persona (`neko` in `default-presets.ts`); `buildPromptWithCustom()` returns its prompt. Other preset functions are inactive stubs
 - `src/bot/history.ts` — per-channel message history (max 30), in-memory only
-- `src/bot/vault.ts` — Obsidian vault integration; reads/writes user `.md` notes in `VAULT_PATH/TORO/users/`; AI-driven info extraction from conversations with `[[Obsidian links]]` for keywords
 - `src/bot/draw.ts` — Codex-first image generation for /draw, with OpenAI image API fallback
-- `src/bot/tts.ts` — Google TTS with 6 voice options
 - `src/bot/scrape.ts` — URL content extraction for AI context
 - `src/bot/queue.ts` — concurrent request limiter (max 3), per-user cooldown (3s), queue timeout (15s)
 - `src/shared/state.ts` — global state singleton; config, stats, logs, events, errors, user stats, keywords; auto-saves to `data/state.json` every 30s
 - `src/shared/keys.ts` — API key masking utility
 - `src/dashboard/server.ts` — Express server with auth (session-based, rate-limited login), serves frontend and API
 - `src/dashboard/routes/api.ts` — REST API endpoints for dashboard
-- `src/dashboard/chat-logs.ts` — web chat session log persistence
 
 ### Frontend (`frontend/src/`)
 
-- `frontend/src/App.tsx` — router; public `/chat` + auth-gated `/admin/*`
+- `frontend/src/App.tsx` — router; public `/music` and `/game/limit/:code` + auth-gated `/admin/*`
 - `frontend/src/main.tsx` — React root with `next-themes` ThemeProvider (light/dark)
-- `frontend/src/pages/Dashboard.tsx` — overview with live stats, user ranking, trending keywords
+- `frontend/src/pages/Dashboard.tsx` — overview with live status, request/reply counts, AI queue, product policy
 - `frontend/src/pages/Settings.tsx` — settings (AI model, image recognition, API keys)
-- `frontend/src/pages/Logs.tsx` — 4-tab log viewer (messages, web chat, events, errors) with pagination
+- `frontend/src/pages/Logs.tsx` — 3-tab log viewer (requests, events, errors)
 - `frontend/src/pages/Login.tsx` — password login
-- `frontend/src/pages/Chat.tsx` — KakaoTalk-style public web chat with character selection
 - `frontend/src/components/Nav.tsx` — sticky nav with online indicator + theme toggle
 - `frontend/src/style.css` — full design system; CSS custom properties for light/dark theming; Toss-inspired clean design; responsive breakpoints at 768/600/375px
 
@@ -80,9 +76,6 @@ gh pr create --base develop        # develop으로 PR
 
 - `.env` — secrets and config (never committed)
 - `data/state.json` — runtime state (config, stats, logs) — auto-saved
-- `data/presets.json` — custom preset overrides (merged with code defaults)
-- `data/active-preset.json` — current active preset ID
-- `data/preset-order.json` — preset display order
 - `Dockerfile` — multi-stage build (frontend → backend → production alpine)
 - `.github/workflows/ci.yml` — typecheck + test + frontend build on push
 - `.github/workflows/deploy.yml` — Docker Hub push on main branch
@@ -94,11 +87,10 @@ gh pr create --base develop        # develop으로 PR
 ```
 Discord message → client.ts
   ├─ bot message → ignore
-  ├─ !모드 command → preset change
   │
   ├─ add to history + stats + keyword tracking
   │
-  ├─ @mention → immediate reply (URL scrape + vault context)
+  ├─ @mention → immediate reply (URL scrape)
   │
   └─ replyMode check:
       ├─ "mute" → skip
@@ -112,22 +104,11 @@ Discord message → client.ts
 
 - `callAI()` is the single entry point; dispatches to Anthropic/OpenAI/Google based on `state.config.aiProvider`
 - On 429/quota/500/503 errors, automatically falls back to `gemma-3-27b-it` (free Google model)
-- System prompt is built from active preset + owner/user suffix + vault user profile
+- System prompt is the fixed TORO persona prompt (`buildPromptWithCustom()`)
 
-### Vault integration
+### Persona
 
-- Bot writes to `VAULT_PATH/TORO/users/{displayName}.md` with Obsidian-compatible frontmatter
-- After each reply, background task extracts user facts via AI and appends to user note
-- Facts use `[[Obsidian links]]` for entity keywords (companies, tech, tools, etc.)
-- Vault path is mounted into Docker container; NAS ↔ Mac synced via Syncthing, iOS via iCloud
-- Docker volume: `/volume1/obsidian-vault/init/TORO:/vault/TORO` (TORO folder only for security)
-
-### Preset system
-
-- Default presets are hardcoded in `prompt.ts` (neko, yeonnnn, youngjun)
-- Custom presets stored in `data/presets.json`, merged with defaults on startup
-- Each preset has: `prompt`, `ownerSuffix`, `userSuffix`, `voice`, `enabled`
-- `OWNER_ID` env var determines which suffix to append
+- No preset selection or editing; only the fixed `neko` persona in `src/bot/prompt/default-presets.ts` is used
 
 ### Queue & rate limiting
 
@@ -140,14 +121,12 @@ Discord message → client.ts
 - `next-themes` with class strategy (`html.dark`)
 - CSS custom properties in `:root` (light) and `.dark` (dark)
 - Accent: `#3182f6` (light) / `#4c9aff` (dark) — Toss blue
-- KakaoTalk chat page (`/chat`) has its own hardcoded light theme, independent of admin theme
 
 ### State persistence
 
 - `state.ts` auto-saves to `data/state.json` every 30 seconds
 - Graceful shutdown saves on SIGTERM/SIGINT
 - Config changes from dashboard are written to state immediately
-- Presets saved separately in `data/presets.json`
 
 ## Coding guidelines
 
@@ -182,13 +161,8 @@ Discord message → client.ts
 - Synology NAS running Docker (Container Manager)
 - Bot container: `dusehd1/toro-bot:latest`
 - Watchtower container auto-pulls new images
-- Volumes: `./data:/app/data` + vault TORO mount
-- Syncthing container syncs Obsidian vault between NAS ↔ Mac
-- WebDAV server for iOS Obsidian (Remotely Save plugin) — currently unused, using iCloud relay instead
-- Hyper Backup runs daily vault backups
+- Volumes: `./data:/app/data` + Codex login (`${CODEX_HOME_HOST:-./codex}:/codex`)
 
 ## Open questions
 
-- iOS vault sync: Remotely Save + WebDAV failed; using iCloud ↔ Mac ↔ Syncthing ↔ NAS relay (requires Mac to be on)
-- Consider daily conversation summary notes in `TORO/daily/` for long-term memory
 - Consider user relationship mapping for richer social context
