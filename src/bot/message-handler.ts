@@ -1,7 +1,7 @@
 import { type AttachmentBuilder, type Client, type Message } from "discord.js";
 import { getReply, lastUsedModel } from "./ai";
 import { state, addLog, addError } from "../shared/state";
-import { enqueue, markUserRequest } from "./queue";
+import { enqueue } from "./queue";
 import { fetchWebSearchContext } from "./scrape";
 import { getMentionContextHistory } from "./channel-context";
 import { isChannelMuted } from "./commands/mute";
@@ -84,7 +84,6 @@ export function setupMessageHandler(client: Client): void {
 
     const imageData = await extractImage(message);
     state.stats.messagesProcessed++;
-    markUserRequest(message.author.id);
     if ("sendTyping" in message.channel) (message.channel as any).sendTyping().catch(() => {});
 
     const startTime = Date.now();
@@ -108,8 +107,7 @@ export function setupMessageHandler(client: Client): void {
           const imagePrompt = extractImagePrompt(cleanContent);
           const result = await generateImage(imagePrompt, "flash");
           if (!result) return IMAGE_FAILURE_MESSAGE;
-          const label = result.provider === "codex" ? "codex image" : "openai image";
-          return { content: `**${imagePrompt}** (${label})`, files: [result.attachment] };
+          return { content: `**${imagePrompt}** (codex image)`, files: [result.attachment] };
         }
 
         return getReply(requestHistory, requestContext, message.author.id);
