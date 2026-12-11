@@ -95,7 +95,7 @@ export async function handleGameCommand(
   const { room, created } = rooms.create(guildId, channelId, interaction.user.id);
   if (!created) {
     await interaction.reply({
-      content: `이 채널에는 이미 열린 한계선 방이 있어냥. 여기로 들어와줘: ${roomUrl(room.code, base)}`,
+      content: `이 채널에는 이미 열린 Hit, Stay 게임방이 있어냥. 여기로 들어와줘: ${roomUrl(room.code, base)}`,
       flags: MessageFlags.Ephemeral,
     });
     return;

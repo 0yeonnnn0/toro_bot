@@ -1,4 +1,4 @@
-// 개발 환경 전용 가짜 로그인과 임시 방 만들기. 디스코드 없이 로컬에서 여러 명이 한계선을 해 보기 위한 것이다.
+// 개발 환경 전용 가짜 로그인과 임시 방 만들기. 디스코드 없이 로컬에서 여러 명이 Hit, Stay를 해 보기 위한 것이다.
 // NODE_ENV=development 이고 GAME_DEV_AUTH=1 일 때만 등록된다 (production·test·미설정이면 꺼짐).
 import { Router } from "express";
 import type { MemberLookup, MemberProfile } from "../../games/membership";

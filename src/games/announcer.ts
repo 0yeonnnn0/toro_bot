@@ -1,4 +1,4 @@
-// 디스코드 채널의 한계선 방 안내 메시지. 방 상태가 바뀌면 안내를 고치고, 판이 끝나면 순위를 올린다.
+// 디스코드 채널의 Hit, Stay 게임방 안내 메시지. 방 상태가 바뀌면 안내를 고치고, 판이 끝나면 순위를 올린다.
 // 디스코드 호출 실패는 오류 기록만 남기고 게임 진행(RoomManager)에는 절대 번지지 않게 한다.
 import {
   ActionRowBuilder,
@@ -22,7 +22,7 @@ import type { MemberProfile } from "./membership";
 import type { Room, RoomManager, RoomOutcome } from "./rooms";
 
 /** 화면·메시지에 쓰는 게임 이름 */
-const GAME_TITLE = "한계선";
+const GAME_TITLE = "Hit, Stay";
 /** 오류 기록 종류 */
 const ERROR_TYPE = "game_announcer";
 /** 대기·진행 중 안내 색 */

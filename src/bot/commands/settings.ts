@@ -35,7 +35,7 @@ export async function handleHelp(interaction: ChatInputCommandInteraction): Prom
       },
       {
         name: "🃏 웹 카드 게임",
-        value: "`/게임 종류:한계선` — 이 채널에 한계선 방을 열고 참가 링크 공유 (2~5명)",
+        value: "`/게임 종류:Hit, Stay` — 이 채널에 Hit, Stay 게임방을 열고 참가 링크 공유 (2~5명)",
       },
       {
         name: "⚙️ 채널 설정",

@@ -47,7 +47,7 @@ docker image inspect dusehd1/toro-bot:latest --format '{{.Created}}' # 받은 �
 
 ## 웹 게임과 Discord 로그인
 
-한계선 웹 테이블(`/game/limit/:code`)은 Discord OAuth2 로그인을 쓴다.
+Hit, Stay 웹 테이블(`/game/limit/:code`)은 Discord OAuth2 로그인을 쓴다.
 
 - `.env`: `TORO_PUBLIC_URL`(공개 HTTPS 주소), `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`
 - Discord 개발자 포털 OAuth2 Redirect에 `<TORO_PUBLIC_URL>/api/auth/discord/callback` 등록

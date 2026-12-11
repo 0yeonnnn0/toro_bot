@@ -1,4 +1,4 @@
-// 한계선 화면 문구: 서버 오류 코드, 행동 기록, 단계 이름, 끝난 방 안내.
+// Hit, Stay 화면 문구: 서버 오류 코드, 행동 기록, 단계 이름, 끝난 방 안내.
 import { AUTO_FORFEIT_TIMEOUTS, EMPTY_ROOM_MS, type Card, type LogEntry, type Phase, type RoomOutcome } from './types'
 
 /** 서버 LIMIT_CONFIG.minPlayers / maxPlayers 와 같게 둔다 (안내 문구용, 실제 검사는 서버가 한다) */

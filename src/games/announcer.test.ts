@@ -122,10 +122,11 @@ describe("room announcement", () => {
     expect(formatRanking(ranking, seats)).toBe("1위 A\n2위 B, C\n4위 D");
   });
 
-  it("never mentions the TV show name", () => {
+  it("uses Hit, Stay as the game name", () => {
     for (const r of ALL_ROOMS) {
       const text = JSON.stringify(buildAnnouncement(r, BASE));
-      expect(text).not.toMatch(/HIT/i);
+      expect(text).toContain("Hit, Stay");
+      expect(text).not.toContain("한계선");
       expect(text).not.toContain("데블스");
     }
   });

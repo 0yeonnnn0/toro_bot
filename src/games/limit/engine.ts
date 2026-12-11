@@ -1,4 +1,4 @@
-// 한계선 규칙 엔진. 순수 함수로 상태와 행동을 받아 새 상태를 돌려준다 (입력은 바꾸지 않는다).
+// Hit, Stay 규칙 엔진. 순수 함수로 상태와 행동을 받아 새 상태를 돌려준다 (입력은 바꾸지 않는다).
 // 상태는 structuredClone으로 복사하므로 순수 데이터만 넣는다 (함수·Set 금지).
 import crypto from "crypto";
 import { DECK_COMPOSITION, HAND_SIZE, LIMIT_CONFIG, type Card, type LimitConfig } from "./config";

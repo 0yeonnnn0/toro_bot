@@ -5,7 +5,7 @@ TORO 봇의 웹 화면이다. React 19 + Vite + Tailwind CSS로 만들고, 빌�
 ## 화면
 
 - `/music` — 공개 음악 재생 기록·통계
-- `/game/limit/:code` — 한계선 웹 카드 게임 (Discord 로그인)
+- `/game/limit/:code` — Hit, Stay 웹 카드 게임 (Discord 로그인)
 - `/admin`, `/admin/logs`, `/admin/settings`, `/admin/music` — 관리자 화면 (`/admin/login` 비밀번호)
 
 ## 명령

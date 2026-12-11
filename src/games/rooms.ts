@@ -135,7 +135,7 @@ function release<T extends { unref?: () => unknown }>(timer: T): T {
 }
 
 /**
- * 한계선 방 관리자.
+ * Hit, Stay 방 관리자.
  * 이벤트: "change" (room) — 상태가 바뀔 때마다, "end" (room, outcome) — 방이 끝날 때 한 번.
  */
 export class RoomManager extends EventEmitter {

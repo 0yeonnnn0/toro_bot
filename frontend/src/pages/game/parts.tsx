@@ -1,4 +1,4 @@
-// 한계선 화면의 작은 조각: 카드 앞면·뒷면, 프로필, 글자 배지, 아이콘.
+// Hit, Stay 화면의 작은 조각: 카드 앞면·뒷면, 프로필, 글자 배지, 아이콘.
 import type { CSSProperties, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { cardText } from './labels'

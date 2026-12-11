@@ -1,4 +1,4 @@
-// 한계선 게임 API (/api 아래). 모든 경로는 디스코드 로그인 + 방을 만든 서버의 멤버 확인이 필요하다.
+// Hit, Stay 게임 API (/api 아래). 모든 경로는 디스코드 로그인 + 방을 만든 서버의 멤버 확인이 필요하다.
 // 브라우저로 나가는 방 정보는 toRoomView(보는 사람 기준)뿐이다 — 남의 비공개 카드·덱 순서는 넣지 않는다.
 import { Router, type Request, type Response } from "express";
 import { EngineError } from "../../games/limit/engine";
