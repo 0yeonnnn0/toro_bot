@@ -1,4 +1,4 @@
-// 한계선 테이블 화면 (/game/limit/:code). 디스코드 로그인 + 방을 만든 서버 멤버만 들어온다.
+// Hit, Stay 테이블 화면 (/game/limit/:code). 디스코드 로그인 + 방을 만든 서버 멤버만 들어온다.
 // 화면에 그리는 것은 서버가 보는 사람 기준으로 가려 보낸 RoomView 뿐이다.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -13,7 +13,7 @@ import { useCountdown } from './useCountdown'
 import { useLimitRoom } from './useLimitRoom'
 import './limit.css'
 
-const PAGE_TITLE = '한계선 · TORO'
+const PAGE_TITLE = 'Hit, Stay · TORO'
 
 type ConfirmKind = 'leave' | 'end'
 
@@ -33,7 +33,7 @@ function LoginScreen({ code }: { code: string }) {
   const loginError = params.get('login_error')
   const href = `/api/auth/discord?return_to=${encodeURIComponent(`/game/limit/${code}`)}`
   return (
-    <MessageScreen title="한계선">
+    <MessageScreen title="Hit, Stay">
       <p className="lt-muted">디스코드 계정으로 로그인하면 방에 들어갈 수 있어요.</p>
       {loginError && (
         <p className="lt-error-text" role="alert">
@@ -140,7 +140,7 @@ function RoomScreen({ code }: { code: string }) {
   }
   if (room === null) {
     return (
-      <MessageScreen title="한계선">
+      <MessageScreen title="Hit, Stay">
         <p className="lt-muted" role="status">
           {error === 'network' ? '서버에 연결하지 못했어요. 다시 연결하는 중이에요.' : '방 정보를 불러오는 중이에요.'}
         </p>
@@ -166,7 +166,7 @@ function RoomScreen({ code }: { code: string }) {
     <div className={cn('lt-root', inGame ? 'lt-game' : 'lt-page-root', inGame && !live && 'is-ended')}>
       <header className="lt-top">
         <div className="lt-brand">
-          <h1 className="lt-wordmark">한계선</h1>
+          <h1 className="lt-wordmark">Hit, Stay</h1>
           <HeaderMeta room={room} />
         </div>
         <div className="lt-top-actions">

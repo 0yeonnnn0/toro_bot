@@ -1,4 +1,4 @@
-/* ═══════ 한계선 카드 테이블 (/game/limit/:code) ═══════
+/* ═══════ Hit, Stay 카드 테이블 (/game/limit/:code) ═══════
    색: 밤색 바탕 + 석유빛 청록 펠트 + 가죽 레일 + 상아 카드 + 자줏빛 뒷면 + 황동 강조.
    글꼴: Pretendard(글자) + Fraunces(카드 숫자·한계·팟). 상징은 가로로 그은 "선" 하나
    (카드 뒷면, 이름 밑줄, 한계 게이지가 같은 선을 쓴다).
@@ -123,7 +123,7 @@
   color: var(--lt-text);
   white-space: nowrap;
 }
-/* 이름 밑에 그은 선 = 한계선 */
+/* 이름 밑 장식선 */
 .lt-root .lt-wordmark::after {
   content: '';
   position: absolute;
@@ -281,7 +281,7 @@
 .lt-root .lt-pot-label { color: var(--lt-muted); font-size: 12px; margin-left: -4px; }
 
 /* 한계 게이지: 한계 숫자에서 선이 내려와 트랙을 가른다.
-   위 여백은 "한계" 글자 줄 + 숫자 줄 + 띄움 + 한계선이 트랙 위로 나온 길이의 합으로 계산해 셋이 겹치지 않게 한다.
+   위 여백은 "한계" 글자 줄 + 숫자 줄 + 띄움 + 기준선이 트랙 위로 나온 길이의 합으로 계산해 셋이 겹치지 않게 한다.
    화면별로는 --lt-limit-fs(숫자 크기)만 바꾼다 */
 .lt-root .lt-gauge {
   --lt-limit-fs: 44px;

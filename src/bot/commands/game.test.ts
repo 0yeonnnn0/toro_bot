@@ -88,7 +88,7 @@ describe("/게임", () => {
     await handleGameCommand(interaction as never, rooms);
 
     expect(interaction.reply).toHaveBeenCalledWith({
-      content: expect.stringContaining(`${BASE}/game/limit/${room.code}`),
+      content: expect.stringMatching(new RegExp(`Hit, Stay.*${BASE}/game/limit/${room.code}`)),
       flags: MessageFlags.Ephemeral,
     });
     expect(rooms.get(room.code)?.hostId).toBe("first");

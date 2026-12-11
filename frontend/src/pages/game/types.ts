@@ -1,4 +1,4 @@
-// 한계선 화면이 받는 서버 타입을 그대로 옮긴 것.
+// Hit, Stay 화면이 받는 서버 타입을 그대로 옮긴 것.
 // 서버 타입(src/games/room-view.ts, src/games/limit/view.ts, src/games/limit/engine.ts,
 // src/games/limit/config.ts, src/games/rooms.ts, src/games/membership.ts)을 바꾸면 여기도 같이 바꾼다.
 

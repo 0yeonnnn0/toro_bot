@@ -21,7 +21,7 @@ export const commands = [
     .setDescription("이 채널에 웹 카드 게임 방 열기")
     .addStringOption(opt =>
       opt.setName("종류").setDescription("할 게임").setRequired(true)
-        .addChoices({ name: "한계선", value: "limit" })
+        .addChoices({ name: "Hit, Stay", value: "limit" })
     ),
 
   new SlashCommandBuilder()

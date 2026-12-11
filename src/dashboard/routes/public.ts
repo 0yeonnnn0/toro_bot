@@ -18,9 +18,9 @@ import { createWebAuthRouter } from "./web-auth";
 //   GET  /auth/discord, /auth/discord/callback 디스코드 로그인 (identify 만)
 //   GET  /auth/session                         로그인한 사용자 (없으면 401)
 //   POST /auth/logout                          로그아웃 (같은 출처만)
-//   GET  /game/limit/:code, /game/limit/:code/events  한계선 상태·실시간 갱신 (로그인 + 서버 멤버)
+//   GET  /game/limit/:code, /game/limit/:code/events  Hit, Stay 상태·실시간 갱신 (로그인 + 서버 멤버)
 //   POST /game/limit/:code/{sit,leave,start,end,reveal,call,raise,fold,hit,stay}
-//                                              한계선 행동 (로그인 + 서버 멤버 + 같은 출처)
+//                                              Hit, Stay 행동 (로그인 + 서버 멤버 + 같은 출처)
 //   개발 환경 전용 (NODE_ENV=development + GAME_DEV_AUTH=1 일 때만 등록):
 //   POST /auth/dev-login                       이름만으로 가짜 로그인 (같은 출처만)
 //   POST /game/limit/dev-create                임시 방 만들기 (로그인 + 같은 출처)

@@ -1,7 +1,7 @@
 {
   "name": "TORO",
   "short_name": "TORO",
-  "description": "TORO 디스코드 봇의 음악 기록·한계선 게임·관리 화면",
+  "description": "TORO 디스코드 봇의 음악 기록·Hit, Stay 게임·관리 화면",
   "start_url": "/music",
   "display": "standalone",
   "background_color": "#060810",

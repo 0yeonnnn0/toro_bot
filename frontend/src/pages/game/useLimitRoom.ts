@@ -1,4 +1,4 @@
-// 한계선 방 상태를 받아 오는 훅.
+// Hit, Stay 방 상태를 받아 오는 훅.
 // 처음 GET으로 상태를 받고 EventSource(SSE)로 갱신한다. SSE 오류가 연속 3번이면 2초 간격 GET으로 바꾼다.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RoomStatus, RoomView } from './types'

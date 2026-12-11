@@ -89,7 +89,7 @@ enum ContestPreferenceStatus {
   IGNORED
 }
 
-// 디스코드 로그인 세션 (한계선 웹 테이블). 컨테이너가 다시 떠도 로그인이 유지되도록 DB에 둔다.
+// 디스코드 로그인 세션 (Hit, Stay 웹 테이블). 컨테이너가 다시 떠도 로그인이 유지되도록 DB에 둔다.
 model WebSession {
   id            String   @id // 세션 토큰의 sha256 hex. 토큰 원문은 저장하지 않는다
   discordUserId String
